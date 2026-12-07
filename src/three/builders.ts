@@ -1703,7 +1703,8 @@ export function buildNangrongCampus(
     radius: number,
     mat: THREE.Material,
     registerInGlowList = true,
-    category: 'dome' | 'garage' | 'other' = 'other'
+    category: 'dome' | 'garage' | 'other' = 'other',
+    nightOff = false
   ) => {
     const halo = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), mat);
     halo.position.set(x, y, z);
@@ -1712,6 +1713,7 @@ export function buildNangrongCampus(
     halo.receiveShadow = false;
     halo.userData.noShadow = true;
     halo.userData.category = category;
+    halo.userData.nightOff = nightOff;
     parent.add(halo);
     if (registerInGlowList) {
       handles.nightGlowMeshes.push(halo);
@@ -2274,46 +2276,6 @@ export function buildNangrongCampus(
     };
     addGoal(-28, 0, 0);
     addGoal(28, 0, Math.PI);
-
-    // Active Football Match (แข่งขันฟุตบอล 6 vs 6 + กรรมการ + ลูกฟุตบอล)
-    const football = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), mats.soccerBallMat);
-    football.position.set(0, 0.56, 0);
-    football.castShadow = true;
-    g.add(football);
-
-    const fbEntry: AnimatedSportBall = {
-      mesh: football,
-      mode: 'rally',
-      sport: 'football',
-      waypoints: [
-        [-22, 0.56, 2],
-        [-14, 0.56, -8],
-        [-3, 0.56, -4],
-        [9, 0.56, 7],
-        [20, 0.56, 3],
-        [25.5, 1.25, -1.2],
-        [23, 0.56, -5],
-        [12, 0.56, -10],
-        [2, 0.56, 3],
-        [-11, 0.56, 9],
-        [-20, 0.56, 4],
-        [-25.5, 1.2, 1.0],
-      ],
-      arcHeight: 0.9,
-      speed: 1.55,
-      progress: 0,
-    };
-    handles.sportBalls.push(fbEntry);
-    handles.interactiveFootball = {
-      ball: fbEntry,
-      courtCenterX: -6,
-      courtCenterZ: 48,
-      halfW: 32,
-      halfD: 18,
-      goalHalfSpanZ: 2.6,
-      floorY: 0.14,
-      homeLocalPos: new THREE.Vector3(0, 0.56, 0),
-    };
 
     // 4 Corner Stadium Floodlight Towers around the Football Pitch (เสาไฟสปอร์ตไลท์สนามบอล 4 มุม)
     for (const [tx, tz] of [[-34.5, -20.5], [34.5, -20.5], [-34.5, 20.5], [34.5, 20.5]] as [number, number][]) {
@@ -3961,7 +3923,18 @@ export function buildNangrongCampus(
     return g;
   };
 
-  buildOneStoryUnit('council-room', -48.5, -40, 7.5, 6.2, mats.wallCream, mats.roofMaroon);
+  buildOneStoryUnit(
+    'council-room',
+    -48.5,
+    -40,
+    7.5,
+    6.2,
+    mats.wallCream,
+    mats.roofMaroon,
+    false,
+    mats.nightOffWindowMat,
+    mats.nightOffLightMat
+  );
 
   // 4.4.5 ตู้กดน้ำดื่ม น้ำโค้ก และขนม 3 ตู้ (ด้านซ้ายของห้องสภา หันหน้าออกสู่ถนน)
   {
@@ -4002,32 +3975,76 @@ export function buildNangrongCampus(
     );
   }
   {
-    const bank = buildOneStoryUnit('school-bank', -39, -40, 7.5, 6.2, mats.wallWhite, mats.pinkBankMat, true);
+    const bank = buildOneStoryUnit(
+      'school-bank',
+      -39,
+      -40,
+      7.5,
+      6.2,
+      mats.wallWhite,
+      mats.pinkBankMat,
+      true,
+      undefined,
+      mats.nightOffLightMat
+    );
     const bankSign = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.35, 0.22), mats.schoolBankSignMat);
     bankSign.position.set(0, 3.75, 3.25);
     bank.add(bankSign);
     buildSchoolBankInterior(bank, mats, handles);
   }
   {
-    const bs = buildOneStoryUnit('bridgestone', -29.5, -40, 7.5, 6.2, mats.wallWhite, mats.roofLightBlueAwning, true);
+    const bs = buildOneStoryUnit(
+      'bridgestone',
+      -29.5,
+      -40,
+      7.5,
+      6.2,
+      mats.wallWhite,
+      mats.roofLightBlueAwning,
+      true,
+      undefined,
+      mats.nightOffLightMat
+    );
     buildBridgestoneInterior(bs, mats);
   }
 
   // 4.5 ห้องพยาบาล & ห้องแนะแนว (ข้างกันติดถนนคอนกรีต)
   {
-    const inf = buildOneStoryUnit('infirmary', -43, -55, 9.5, 7.0, mats.wallWhite, mats.roofSilverMetal);
+    const inf = buildOneStoryUnit(
+      'infirmary',
+      -43,
+      -55,
+      9.5,
+      7.0,
+      mats.wallWhite,
+      mats.roofSilverMetal,
+      false,
+      mats.nightOffWindowMat,
+      mats.nightOffLightMat
+    );
     const cross = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 0.25), mats.infirmaryCrossMat);
     cross.position.set(0, 2.3, 3.62);
     inf.add(cross);
   }
   {
-    const guid = buildOneStoryUnit('guidance', -30.5, -55, 9.5, 7.0, mats.wallCream, mats.roofTeal);
+    const guid = buildOneStoryUnit(
+      'guidance',
+      -30.5,
+      -55,
+      9.5,
+      7.0,
+      mats.wallCream,
+      mats.roofTeal,
+      false,
+      mats.nightOffWindowMat,
+      mats.nightOffLightMat
+    );
     // Light-blue covered walkway along Guidance facing Building 3 (photo 7) + ceiling LED tubes
     const canopy = createBarrelRoof(2.2, 0.75, 11.5, mats.roofLightBlueAwning);
     canopy.position.set(5.4, 2.4, 0);
     guid.add(canopy);
     for (const cz of [-3.6, 0, 3.6]) {
-      const tube = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 1.8), mats.buildingLightMat);
+      const tube = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 1.8), mats.nightOffLightMat);
       tube.position.set(5.4, 2.72, cz);
       tube.userData.noShadow = true;
       guid.add(tube);
@@ -4331,7 +4348,7 @@ export function buildNangrongCampus(
     trim.position.set(0, 3.65, -0.2);
     g.add(trim);
 
-    const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 6.56), mats.windowGlass);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 6.56), mats.nightOffWindowMat);
     win.position.set(0.8, 2.15, -0.2);
     g.add(win);
 
@@ -4383,7 +4400,7 @@ export function buildNangrongCampus(
     trim.position.set(0, 3.65, -0.2);
     g.add(trim);
 
-    const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 6.56), mats.windowGlass);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 6.56), mats.nightOffWindowMat);
     win.position.set(0.8, 2.15, -0.2);
     g.add(win);
 
@@ -4435,7 +4452,7 @@ export function buildNangrongCampus(
     trim.position.set(0, 3.58, -0.3);
     g.add(trim);
 
-    const win = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.3, 4.56), mats.windowGlass);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(5.0, 1.3, 4.56), mats.nightOffWindowMat);
     win.position.set(0.6, 2.08, -0.3);
     g.add(win);
 
@@ -4836,25 +4853,18 @@ export function buildNangrongCampus(
     ttRoof.position.y = 5.6;
     g.add(ttRoof);
 
-    const fasciaN = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.1, 0.22), mats.tableTennisSignMat);
-    fasciaN.position.set(0, 5.45, d / 2 + 0.15);
-    const fasciaE = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 6.8), mats.tableTennisSignMat);
-    fasciaE.rotation.y = Math.PI / 2;
-    fasciaE.position.set(w / 2 + 0.15, 5.45, 0);
-    g.add(fasciaN, fasciaE);
-
-    // Bright indoor ceiling LED panels
+    // Bright indoor ceiling LED panels (turned OFF in Night mode)
     for (const tz of [-5.8, 0, 5.8]) {
-      const led = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 0.45), mats.buildingLightMat);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 0.45), mats.nightOffLightMat);
       led.position.set(0, 5.35, tz);
       led.userData.noShadow = true;
       g.add(led);
-      addHalo(g, 0, 5.2, tz, 0.85, mats.haloCoolMat);
+      addHalo(g, 0, 5.2, tz, 0.85, mats.haloCoolMat, true, 'other', true);
     }
 
-    // 5 Table Tennis Courts lined neatly with tables, nets, and 10 competing players
+    // 5 Table Tennis Courts lined neatly with tables and nets (balls removed)
     const courtZPositions = [-6.4, -3.2, 0.0, 3.2, 6.4];
-    courtZPositions.forEach((tz, idx) => {
+    for (const tz of courtZPositions) {
       // Court perimeter court divider lines
       const cBorder = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.02, 2.8), mats.steelBlue);
       cBorder.position.set(0, 0.49, tz);
@@ -4876,26 +4886,7 @@ export function buildNangrongCampus(
           g.add(leg);
         }
       }
-
-      // Animated white ping-pong ball rallying back & forth across the net
-      const pBall = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), mats.wallWhite);
-      pBall.position.set(0, 1.65, tz);
-      g.add(pBall);
-      handles.sportBalls.push({
-        mesh: pBall,
-        mode: 'volley',
-        sport: 'volleyball',
-        waypoints: [
-          [-1.35, 1.38, tz - 0.35],
-          [1.35, 1.38, tz + 0.35],
-          [-1.1, 1.4, tz + 0.4],
-          [1.2, 1.38, tz - 0.3],
-        ],
-        arcHeight: 0.48,
-        speed: 2.8 + (idx % 3) * 0.35,
-        progress: idx * 0.7,
-      });
-    });
+    }
 
     g.position.set(45.1, 0, 7.8);
     enableShadows(g);
@@ -4983,12 +4974,12 @@ export function buildNangrongCampus(
       }
     }
     for (let bz = -d / 2 + 2.2; bz <= d / 2 - 2.2; bz += 3.8) {
-      const eaveTube = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 1.8), mats.buildingLightMat);
+      const eaveTube = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 1.8), mats.nightOffLightMat);
       eaveTube.position.set(-w / 2 - 0.15, 4.25, bz);
       eaveTube.userData.noShadow = true;
       g.add(eaveTube);
 
-      const intStrip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.3), mats.buildingLightMat);
+      const intStrip = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.08, 0.3), mats.nightOffLightMat);
       intStrip.position.set(0, 4.12, bz);
       intStrip.userData.noShadow = true;
       g.add(intStrip);
@@ -5022,7 +5013,7 @@ export function buildNangrongCampus(
       tLeg.position.set(1.55, 0.78, tz);
       const openBook = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 0.6), mats.wallWhite);
       openBook.position.set(1.55, 1.26, tz - 0.35);
-      const deskLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.22, 6), mats.cafeGlowMat);
+      const deskLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.22, 6), mats.nightOffWarmMat);
       deskLamp.position.set(1.55, 1.4, tz + 0.4);
       deskLamp.userData.noShadow = true;
       g.add(tableTop, tLeg, openBook, deskLamp);
@@ -5059,10 +5050,19 @@ export function buildNangrongCampus(
     registerBoxWall(W, -w / 2 + 0.14, -5.35, 0.3, 12.7, 0, 4.5, 21.0, -18.5);
     registerBoxWall(W, -w / 2 + 0.14, 7.45, 0.3, 8.5, 0, 4.5, 21.0, -18.5);
 
-    const libLight = new THREE.PointLight(0xffe4a0, 8, 20, 1.3);
+    const libLight = new THREE.PointLight(0xffe4a0, 0, 20, 1.3);
     libLight.position.set(0, 3.6, 0);
     libLight.castShadow = false;
+    libLight.visible = false;
     g.add(libLight);
+    handles.nightLights.push({
+      light: libLight,
+      baseColor: 0xffe4a0,
+      nightIntensity: 8,
+      eveningIntensity: 2.5,
+      category: 'building',
+      nightOff: true,
+    });
 
     const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, 0.28, d + 0.45), mats.wallCream);
     trim.position.y = 4.45;
@@ -7879,14 +7879,14 @@ export function buildNangrongCampus(
     // Entrance, Guardhouse, Sign, Scan Point, Buddha Sala & Blue Walkway (cleanly spaced clear of trees)
     [-64.4, 69], [-52, 69], [-42, 69], [-64.0, 50], [-64.2, 43], [-64.2, 30], [-55.4, 17.5],
     // Central Promenade (strictly centered in gaps between promenade & lawn trees >= 4.2m away)
-    [-38, 17.7], [-21.8, 17.7], [-10.2, 17.7], [8.5, 17.7], [29.5, 17.7], [36.8, 17.7], [52.2, 17.7], [73, 30.2], [90, 25.0],
+    [-38, 17.7], [-21.8, 17.7], [-10.2, 17.7], [8.5, 17.7], [29.5, 17.7], [36.8, 17.7], [73, 30.2], [90, 25.0],
     // West campus road (east roadside curb clear of x=-63.75..-56.25 asphalt & cross-roads)
     [-55.4, -4], [-55.4, -24], [-55.4, -40], [-55.4, -55], [-55.4, -72],
     // Inner walkway alleys (moved from road centers onto roadside curbs clear of asphalt & intersections & trees)
     [-26.7, 4], [-25.4, -16], [-25.4, -36.5], [-25.4, -55], [-25.4, -73.2],
     [10.8, 6.8], [10.8, -29.2], [10.5, -40], [10.5, -61.5], [17.4, -78],
     // East walkway & Gate 2 (cleanly spaced clear of Right Auditorium road & Gate 2 shade trees)
-    [51.2, -6.6], [54, -28], [54, -48], [63.2, 68], [78.5, 66.5],
+    [54, -48], [63.2, 68], [78.5, 66.5],
     // Outer roads outside school perimeter walls (ไฟข้างถนนนอกโรงเรียน: หน้าโรงเรียน, ถนนด้านซ้าย, ถนนด้านหลัง)
     // Main Northern Road curbs (z=76.6 & z=87.4)
     [-96, 76.6], [-74, 76.6], [-50, 76.6], [-28, 76.6], [-4, 76.6], [20, 76.6], [44, 76.6], [84, 76.6], [108, 76.6],
@@ -7909,7 +7909,7 @@ export function buildNangrongCampus(
   addCampusPointLight(-55, 3.6, 38, 0xdbeafe, 40, 26, 1.25, 10, 'road'); // Blue Walkway Canopy
   addCampusPointLight(-45, 5.2, 23, 0xffd28a, 38, 28, 1.25, 10, 'road'); // Heart Check-in & Promenade West
   addCampusPointLight(-6, 6.0, 19, 0xffd28a, 42, 30, 1.25, 12, 'road'); // Flagpole Plaza & Promenade Center
-  addCampusPointLight(62, 5.2, 20, 0xffd28a, 38, 28, 1.25, 10, 'road'); // Promenade East / LGBT Restrooms / PE
+  addCampusPointLight(73, 5.2, 20, 0xffd28a, 38, 20, 1.25, 10, 'road'); // Promenade East / LGBT Restrooms / PE
   addCampusPointLight(68, 5.0, 62, 0xe0f2fe, 44, 32, 1.25, 12, 'garage'); // Gate 2 Sign & Motorcycle Garage
 
   // 2) Outer Roads & Garages
@@ -7917,26 +7917,26 @@ export function buildNangrongCampus(
   addCampusPointLight(78, 6.2, 82, 0xffd28a, 46, 42, 1.2, 12, 'road'); // Main Northern Outer Road East / Gate 2
   addCampusPointLight(-78.5, 6.0, -14, 0xffd28a, 46, 52, 1.2, 12, 'road'); // West Outer Road
   addCampusPointLight(15, 6.0, -108.5, 0xffd28a, 48, 56, 1.2, 12, 'road'); // Rear Outer Road
-  addCampusPointLight(-65.5, 3.2, -46.5, 0xe0f2fe, 34, 22, 1.25, 9, 'garage'); // West-Wall Car Garage
+  addCampusPointLight(-65.5, 3.2, -46.5, 0xe0f2fe, 34, 16, 1.25, 9, 'garage'); // West-Wall Car Garage
   addCampusPointLight(35, 3.4, -55.0, 0xe0f2fe, 36, 22, 1.25, 10, 'garage'); // Building 6 Parking Garage
 
   // 3) Football Field Stadium Floodlights
   addCampusPointLight(-20, 13.5, 48, 0xf0f9ff, 95, 50, 1.15, 20, 'stadium'); // Football Pitch West Half
   addCampusPointLight(8, 13.5, 48, 0xf0f9ff, 95, 50, 1.15, 20, 'stadium'); // Football Pitch East Half
 
-  // 4) Buildings (Buildings 1, 2, 3, 4, 6 turned OFF in Night mode; Building 5 stays ON)
+  // 4) Buildings (Buildings 1-7, Table Tennis, Library, Council, Bank, Bridgestone, Infirmary, Guidance, Teacher Houses turned OFF in Night mode)
   addCampusPointLight(-6, 5.8, 6.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building', true); // Building 1 (3 floors)
   addCampusPointLight(-6, 4.6, -9.0, 0xffe4a0, 36, 28, 1.25, 10.8, 'building', true); // Building 2 (2 floors)
   addCampusPointLight(-4, 5.8, -49.0, 0xffe4a0, 38, 28, 1.25, 11.4, 'building', true); // Building 3 (3 floors)
   addCampusPointLight(-4, 5.8, -78.5, 0xffe4a0, 38, 28, 1.25, 11.4, 'building', true); // Building 4 (3 floors)
-  addCampusPointLight(-40, 5.5, -13.0, 0xffe4a0, 42, 32, 1.25, 12.6, 'building'); // Building 5 Lower Floors
-  addCampusPointLight(-40, 17.5, -13.0, 0xffe4a0, 44, 30, 1.25, 13.2, 'building'); // Building 5 Upper Floors (4-7F)
+  addCampusPointLight(-40, 5.5, -13.0, 0xffe4a0, 42, 32, 1.25, 12.6, 'building', true); // Building 5 Lower Floors
+  addCampusPointLight(-40, 17.5, -13.0, 0xffe4a0, 44, 30, 1.25, 13.2, 'building', true); // Building 5 Upper Floors (4-7F)
   addCampusPointLight(36, 6.5, -38.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building', true); // Building 6 (4 floors)
   addCampusPointLight(24, 5.5, 7.5, 0xffe4a0, 38, 30, 1.25, 10, 'building'); // Auditorium Portico & Promenade
-  addCampusPointLight(44.3, 5.5, 7.8, 0xe0f2fe, 40, 28, 1.25, 11, 'building'); // Table Tennis Arena (5 Courts)
-  addCampusPointLight(34, 6.5, -19.0, 0xffe4a0, 44, 34, 1.25, 11, 'building'); // Library, Canteen & Industrial Building 2F Thai Music Room
-  addCampusPointLight(-38, 4.8, -47.0, 0xffd28a, 38, 32, 1.25, 10, 'building'); // Council, Bank, Bridgestone, Infirmary, Guidance
-  addCampusPointLight(-42, 4.8, -76.0, 0xffd28a, 38, 32, 1.25, 10, 'building'); // Shops, Chinese House & Teacher Houses
+  addCampusPointLight(44.3, 5.5, 7.8, 0xe0f2fe, 40, 28, 1.25, 11, 'building', true); // Table Tennis Arena (5 Courts)
+  addCampusPointLight(39.5, 6.5, -19.0, 0xffe4a0, 44, 15.5, 1.25, 11, 'building'); // Canteen & Industrial Building 2F Thai Music Room (keeps Library dark at night)
+  addCampusPointLight(-38, 4.8, -47.0, 0xffd28a, 38, 32, 1.25, 10, 'building', true); // Council, Bank, Bridgestone, Infirmary, Guidance
+  addCampusPointLight(-42, 4.8, -76.0, 0xffd28a, 38, 32, 1.25, 10, 'building', true); // Shops, Chinese House & Teacher Houses
   addCampusPointLight(29.5, 5.2, -59.5, 0xffd28a, 38, 22, 1.25, 10, 'building'); // Home Econ, Restrooms & Bldg 6 Parking Garage (keeps Building 7 dark at night)
   addCampusPointLight(36, 9.0, -84.0, 0xffb347, 34, 28, 1.25, 9, 'construction'); // Construction Building
 

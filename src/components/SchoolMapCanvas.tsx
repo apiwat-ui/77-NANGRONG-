@@ -263,7 +263,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       rimLight.intensity = 0.07;
       renderer.toneMappingExposure = 1.06;
       stars.visible = true;
-      moonGroup.visible = true;
+      moonGroup.visible = false;
       mats.cloudMat.color.setHex(0x172033);
       mats.setShowcaseWindowsMode('night');
       mats.windowGlass.emissive.setHex(0xfde047);
@@ -301,7 +301,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         }
       }
       for (let i = 0; i < animHandles.nightGlowMeshes.length; i++) {
-        animHandles.nightGlowMeshes[i].visible = true;
+        const mesh = animHandles.nightGlowMeshes[i];
+        mesh.visible = !mesh.userData.nightOff;
       }
       for (let i = 0; i < animHandles.lampUnits.length; i++) {
         const lu = animHandles.lampUnits[i];

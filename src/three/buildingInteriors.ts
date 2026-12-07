@@ -809,7 +809,7 @@ export function buildBridgestoneInterior(
 
   // Back wall anatomy & experiment display board
   batch.addBox('bezelBlack', mats.wallMatteBlack, 0, y + 1.7, -2.2, 3.6, 1.3, 0.12);
-  batch.addBox('tvScreen', mats.tvScreenMat, 0, y + 1.7, -2.13, 3.3, 1.08, 0.05);
+  batch.addBox('tvScreen', mats.nightOffTvMat, 0, y + 1.7, -2.13, 3.3, 1.08, 0.05);
 
   batch.flushInto(group);
 }
@@ -835,7 +835,7 @@ export function buildSchoolBankInterior(
 
   // Passbook / ATM kiosk on left side
   batch.addBox('bankCounterPink', mats.pinkBankMat, -2.7, y + 0.9, 1.35, 0.75, 1.75, 0.65);
-  batch.addBox('pcMonitor', mats.pcMonitorMat, -2.7, y + 1.25, 1.68, 0.45, 0.35, 0.06);
+  batch.addBox('pcMonitor', mats.nightOffPcMat, -2.7, y + 1.25, 1.68, 0.45, 0.35, 0.06);
 
   // 2 Bank tellers behind counter
   for (const tx of [-1.2, 1.2]) {
