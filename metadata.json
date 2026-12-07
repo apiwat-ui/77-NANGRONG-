@@ -1,0 +1,8 @@
+{
+  "name": "77 Nangrong School 3D Interactive Map",
+  "description": "แผนที่จัดงาน 77 โรงเรียนนางรอง แบบ 3 มิติ",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
