@@ -148,6 +148,7 @@ export interface AnimatedSceneHandles {
     nightIntensity: number;
     eveningIntensity: number;
     category: 'road' | 'dome' | 'garage' | 'building' | 'stadium' | 'construction' | 'other';
+    nightOff?: boolean;
   }[];
   nightGlowMeshes: THREE.Object3D[];
   lampUnits: {
@@ -507,9 +508,13 @@ function createSchoolBuilding(opts: {
   partitionXsByFloor?: number[][];
   rightShaftPassage?: boolean;
   openPartitionGaps?: { floor: number; x: number; minZ: number; maxZ: number }[];
+  glassMat?: THREE.MeshStandardMaterial;
+  lightMat?: THREE.MeshStandardMaterial;
 }): THREE.Group {
   const g = new THREE.Group();
   const { width, depth, floors, floorHeight, wallMat, trimMat, roofMat, roofType, mats } = opts;
+  const showcaseGlassMat = opts.glassMat ?? mats.buildingShowcaseGlass;
+  const bldgLightMat = opts.lightMat ?? mats.schoolBuildingLightMat;
   const totalH = floors * floorHeight;
   const wx = opts.worldPos ? opts.worldPos[0] : 0;
   const wz = opts.worldPos ? opts.worldPos[1] : 0;
@@ -666,7 +671,7 @@ function createSchoolBuilding(opts: {
       }
 
       // Interior LED lamp strip
-      const intLamp = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.08, 0.22), mats.schoolBuildingLightMat);
+      const intLamp = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.08, 0.22), bldgLightMat);
       intLamp.position.set(0, fy + floorHeight - 0.28, 0);
       intLamp.userData.noShadow = true;
       g.add(intLamp);
@@ -677,7 +682,7 @@ function createSchoolBuilding(opts: {
       dadoR.position.set(0, fy + dadoH / 2, rearZ);
       const lintelR = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, lintelH, 0.18), wallMat);
       lintelR.position.set(0, fy + floorHeight - lintelH / 2, rearZ);
-      const glassR = new THREE.Mesh(new THREE.BoxGeometry(width - 0.24, winH, 0.08), mats.buildingShowcaseGlass);
+      const glassR = new THREE.Mesh(new THREE.BoxGeometry(width - 0.24, winH, 0.08), showcaseGlassMat);
       glassR.position.set(0, winCenterY, rearZ);
       glassR.renderOrder = 2;
       glassR.userData.noShadow = true;
@@ -743,7 +748,7 @@ function createSchoolBuilding(opts: {
         const scx = (sx0 + sx1) * 0.5;
         const dadoSeg = new THREE.Mesh(new THREE.BoxGeometry(sw, dadoH, 0.18), wallMat);
         dadoSeg.position.set(scx, fy + dadoH / 2, frontZ);
-        const glassSeg = new THREE.Mesh(new THREE.BoxGeometry(sw, winH, 0.08), mats.buildingShowcaseGlass);
+        const glassSeg = new THREE.Mesh(new THREE.BoxGeometry(sw, winH, 0.08), showcaseGlassMat);
         glassSeg.position.set(scx, winCenterY, frontZ);
         glassSeg.renderOrder = 2;
         glassSeg.userData.noShadow = true;
@@ -873,12 +878,12 @@ function createSchoolBuilding(opts: {
     const numLamps = Math.max(2, Math.floor(width / 5.5));
     for (let l = 0; l < numLamps; l++) {
       const lx = -width * 0.38 + (numLamps > 1 ? ((width * 0.76) / (numLamps - 1)) * l : 0);
-      const tubeF = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.09, 0.18), mats.schoolBuildingLightMat);
+      const tubeF = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.09, 0.18), bldgLightMat);
       tubeF.position.set(lx, fy + floorHeight - 0.31, depth / 2 + 0.65);
       tubeF.userData.noShadow = true;
       g.add(tubeF);
 
-      const tubeB = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.09, 0.18), mats.schoolBuildingLightMat);
+      const tubeB = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.09, 0.18), bldgLightMat);
       tubeB.position.set(lx, fy + floorHeight - 0.31, -depth / 2 - 0.16);
       tubeB.userData.noShadow = true;
       g.add(tubeB);
@@ -935,7 +940,7 @@ function createSchoolBuilding(opts: {
       g.add(crown);
 
       for (let f = 0; f < floors; f++) {
-        const stairLight = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.14), mats.schoolBuildingLightMat);
+        const stairLight = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 0.14), bldgLightMat);
         stairLight.position.set(ox, 0.5 + f * floorHeight + floorHeight - 0.45, frontRailZ + 0.92);
         stairLight.userData.noShadow = true;
         g.add(stairLight);
@@ -1013,7 +1018,7 @@ function createSchoolBuilding(opts: {
       midRail.rotation.x = -slopeAng;
       g.add(midRail);
 
-      const stairLight = new THREE.Mesh(new THREE.BoxGeometry(hw * 1.2, 0.08, 0.24), mats.schoolBuildingLightMat);
+      const stairLight = new THREE.Mesh(new THREE.BoxGeometry(hw * 1.2, 0.08, 0.24), bldgLightMat);
       stairLight.position.set(slot.x, fy + floorHeight - 0.3, flightMidZ);
       stairLight.userData.noShadow = true;
       g.add(stairLight);
@@ -1723,14 +1728,15 @@ export function buildNangrongCampus(
     distance: number,
     decay = 1.25,
     eveningIntensity = nightIntensity * 0.25,
-    category: 'road' | 'dome' | 'garage' | 'building' | 'stadium' | 'construction' | 'other' = 'other'
+    category: 'road' | 'dome' | 'garage' | 'building' | 'stadium' | 'construction' | 'other' = 'other',
+    nightOff = false
   ) => {
     const light = new THREE.PointLight(color, 0, distance, decay);
     light.position.set(x, y, z);
     light.castShadow = false;
     light.visible = false;
     scene.add(light);
-    handles.nightLights.push({ light, baseColor: color, nightIntensity, eveningIntensity, category });
+    handles.nightLights.push({ light, baseColor: color, nightIntensity, eveningIntensity, category, nightOff });
     return light;
   };
 
@@ -3819,6 +3825,8 @@ export function buildNangrongCampus(
       walkable: W,
       stairSlots: [{ x: 7.55, halfW: 1.58 }],
       rightShaftPassage: true,
+      glassMat: mats.bldg5ShowcaseGlass,
+      lightMat: mats.bldg5LightMat,
       doorXsByFloor: [
         b5ConfDoors,
         b5F2Doors,
@@ -3851,7 +3859,7 @@ export function buildNangrongCampus(
       const lobbyFront = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.15, 0.16), mats.schoolBuildingWindowMat);
       lobbyFront.position.set(10.55, fy, 3.15);
       g.add(lobbyFront);
-      const lobbyLamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.16), mats.schoolBuildingLightMat);
+      const lobbyLamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.16), mats.bldg5LightMat);
       lobbyLamp.position.set(10.55, fy + 1.25, 4.65);
       lobbyLamp.userData.noShadow = true;
       g.add(lobbyLamp);
@@ -3861,7 +3869,7 @@ export function buildNangrongCampus(
     const topSign = new THREE.Mesh(new THREE.BoxGeometry(10, 2.2, 0.3), mats.bldg5SignMat);
     topSign.position.set(-2, 20.5, 5.45);
     g.add(topSign);
-    const topSignLight = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.12, 0.28), mats.schoolBuildingLightMat);
+    const topSignLight = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.12, 0.28), mats.bldg5LightMat);
     topSignLight.position.set(-2, 21.75, 5.55);
     topSignLight.userData.noShadow = true;
     g.add(topSignLight);
@@ -3897,9 +3905,12 @@ export function buildNangrongCampus(
     d: number,
     wallMat: THREE.Material,
     roofMat: THREE.Material,
-    showcase = false
+    showcase = false,
+    winMatOverride?: THREE.Material,
+    lightMatOverride?: THREE.Material
   ) => {
     const g = new THREE.Group();
+    const unitLightMat = lightMatOverride ?? mats.buildingLightMat;
     if (showcase) {
       const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d), mats.plazaTile);
       floorSlab.position.y = 0.11;
@@ -3915,7 +3926,7 @@ export function buildNangrongCampus(
       frontGlass.position.set(0, 1.9, d / 2 - 0.08);
       frontGlass.renderOrder = 2;
       frontGlass.userData.noShadow = true;
-      const intLight = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.09, 0.22), mats.buildingLightMat);
+      const intLight = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.09, 0.22), unitLightMat);
       intLight.position.set(0, 3.05, 0);
       intLight.userData.noShadow = true;
       g.add(floorSlab, backWall, sideL, sideR, frontDado, frontGlass, intLight);
@@ -3923,17 +3934,17 @@ export function buildNangrongCampus(
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, 3.2, d), wallMat);
       body.position.y = 1.6;
       g.add(body);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.2, d + 0.16), mats.windowGlass);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.2, d + 0.16), winMatOverride ?? mats.windowGlass);
       win.position.y = 1.85;
       g.add(win);
     }
 
     // Front & back corridor eave LED tubes
-    const tubeF = new THREE.Mesh(new THREE.BoxGeometry(w * 0.56, 0.09, 0.18), mats.buildingLightMat);
+    const tubeF = new THREE.Mesh(new THREE.BoxGeometry(w * 0.56, 0.09, 0.18), unitLightMat);
     tubeF.position.set(0, 3.02, d / 2 + 0.14);
     tubeF.userData.noShadow = true;
     g.add(tubeF);
-    const tubeB = new THREE.Mesh(new THREE.BoxGeometry(w * 0.56, 0.09, 0.18), mats.buildingLightMat);
+    const tubeB = new THREE.Mesh(new THREE.BoxGeometry(w * 0.56, 0.09, 0.18), unitLightMat);
     tubeB.position.set(0, 3.02, -d / 2 - 0.14);
     tubeB.userData.noShadow = true;
     g.add(tubeB);
@@ -5731,7 +5742,18 @@ export function buildNangrongCampus(
   buildOneStoryUnit('restrooms', 36, -62.2, 15, 5.5, mats.wallWhite, mats.roofLightBlueAwning);
 
   // 5.8 อาคาร 7 (1 ชั้น)
-  buildOneStoryUnit('building-7', 34, -75, 18, 6.5, mats.wallCream, mats.roofTeal);
+  buildOneStoryUnit(
+    'building-7',
+    34,
+    -75,
+    18,
+    6.5,
+    mats.wallCream,
+    mats.roofTeal,
+    false,
+    mats.building7WindowMat,
+    mats.building7LightMat
+  );
 
   // 5.9 อาคารกำลังก่อสร้าง (ยาว 28 ม. เท่ากับอาคาร 6 ทรงเหมือนอาคาร 6 เสร็จแล้ว ~30% พร้อมคนงานก่อสร้าง)
   {
@@ -7902,20 +7924,20 @@ export function buildNangrongCampus(
   addCampusPointLight(-20, 13.5, 48, 0xf0f9ff, 95, 50, 1.15, 20, 'stadium'); // Football Pitch West Half
   addCampusPointLight(8, 13.5, 48, 0xf0f9ff, 95, 50, 1.15, 20, 'stadium'); // Football Pitch East Half
 
-  // 4) Buildings (Buildings 1-6 at 30% intensity in Evening mode, 100% at Night, 10% white in lateNight)
-  addCampusPointLight(-6, 5.8, 6.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building'); // Building 1 (3 floors)
-  addCampusPointLight(-6, 4.6, -9.0, 0xffe4a0, 36, 28, 1.25, 10.8, 'building'); // Building 2 (2 floors)
-  addCampusPointLight(-4, 5.8, -49.0, 0xffe4a0, 38, 28, 1.25, 11.4, 'building'); // Building 3 (3 floors)
-  addCampusPointLight(-4, 5.8, -78.5, 0xffe4a0, 38, 28, 1.25, 11.4, 'building'); // Building 4 (3 floors)
+  // 4) Buildings (Buildings 1, 2, 3, 4, 6 turned OFF in Night mode; Building 5 stays ON)
+  addCampusPointLight(-6, 5.8, 6.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building', true); // Building 1 (3 floors)
+  addCampusPointLight(-6, 4.6, -9.0, 0xffe4a0, 36, 28, 1.25, 10.8, 'building', true); // Building 2 (2 floors)
+  addCampusPointLight(-4, 5.8, -49.0, 0xffe4a0, 38, 28, 1.25, 11.4, 'building', true); // Building 3 (3 floors)
+  addCampusPointLight(-4, 5.8, -78.5, 0xffe4a0, 38, 28, 1.25, 11.4, 'building', true); // Building 4 (3 floors)
   addCampusPointLight(-40, 5.5, -13.0, 0xffe4a0, 42, 32, 1.25, 12.6, 'building'); // Building 5 Lower Floors
   addCampusPointLight(-40, 17.5, -13.0, 0xffe4a0, 44, 30, 1.25, 13.2, 'building'); // Building 5 Upper Floors (4-7F)
-  addCampusPointLight(36, 6.5, -38.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building'); // Building 6 (4 floors)
+  addCampusPointLight(36, 6.5, -38.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building', true); // Building 6 (4 floors)
   addCampusPointLight(24, 5.5, 7.5, 0xffe4a0, 38, 30, 1.25, 10, 'building'); // Auditorium Portico & Promenade
   addCampusPointLight(44.3, 5.5, 7.8, 0xe0f2fe, 40, 28, 1.25, 11, 'building'); // Table Tennis Arena (5 Courts)
   addCampusPointLight(34, 6.5, -19.0, 0xffe4a0, 44, 34, 1.25, 11, 'building'); // Library, Canteen & Industrial Building 2F Thai Music Room
   addCampusPointLight(-38, 4.8, -47.0, 0xffd28a, 38, 32, 1.25, 10, 'building'); // Council, Bank, Bridgestone, Infirmary, Guidance
   addCampusPointLight(-42, 4.8, -76.0, 0xffd28a, 38, 32, 1.25, 10, 'building'); // Shops, Chinese House & Teacher Houses
-  addCampusPointLight(35, 5.2, -62.0, 0xffd28a, 42, 34, 1.25, 11, 'building'); // Home Econ, Restrooms, Building 7 & Bldg 6 Parking Garage
+  addCampusPointLight(29.5, 5.2, -59.5, 0xffd28a, 38, 22, 1.25, 10, 'building'); // Home Econ, Restrooms & Bldg 6 Parking Garage (keeps Building 7 dark at night)
   addCampusPointLight(36, 9.0, -84.0, 0xffb347, 34, 28, 1.25, 9, 'construction'); // Construction Building
 
   // 5) Domes (Dome 1 & Dome 2)

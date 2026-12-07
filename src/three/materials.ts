@@ -94,8 +94,12 @@ export interface CampusMaterials {
   clearGalleryGlass: THREE.MeshStandardMaterial;
   blackGlossyGlass: THREE.MeshStandardMaterial;
   buildingShowcaseGlass: THREE.MeshStandardMaterial;
+  bldg5ShowcaseGlass: THREE.MeshStandardMaterial;
   schoolBuildingLightMat: THREE.MeshStandardMaterial;
+  bldg5LightMat: THREE.MeshStandardMaterial;
   schoolBuildingWindowMat: THREE.MeshStandardMaterial;
+  building7WindowMat: THREE.MeshStandardMaterial;
+  building7LightMat: THREE.MeshStandardMaterial;
   setShowcaseWindowsMode: (mode: 'day' | 'evening' | 'night' | 'lateNight') => void;
   movieScreenMat: THREE.MeshStandardMaterial;
   updateMovieScreen: (elapsed: number) => void;
@@ -1962,7 +1966,26 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
       mat.userData.lateNightWhiteEmissiveTex = lateNightWhiteEmissiveTex;
       return mat;
     })(),
+    bldg5ShowcaseGlass: regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.14,
+        metalness: 0.22,
+        depthWrite: false,
+      })
+    ),
     schoolBuildingLightMat: regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        emissive: 0xfef08a,
+        emissiveIntensity: 0.08,
+        roughness: 0.25,
+        flatShading: true,
+      })
+    ),
+    bldg5LightMat: regMat(
       new THREE.MeshStandardMaterial({
         color: 0xe2e8f0,
         emissive: 0xfef08a,
@@ -1981,97 +2004,175 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
         flatShading: true,
       })
     ),
+    building7WindowMat: regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0x3b82f6,
+        emissive: 0x1e3a8a,
+        emissiveIntensity: 0.18,
+        roughness: 0.15,
+        metalness: 0.35,
+      })
+    ),
+    building7LightMat: regMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xfffbeb,
+        emissive: 0xfef08a,
+        emissiveIntensity: 0.08,
+        roughness: 0.2,
+        flatShading: true,
+      })
+    ),
     setShowcaseWindowsMode: function (mode: 'day' | 'evening' | 'night' | 'lateNight') {
       const m = this.buildingShowcaseGlass;
+      const m5 = this.bldg5ShowcaseGlass;
       const blindTex = m.userData.closedBlindTex as THREE.CanvasTexture;
+      const unlitBlindTex = m.userData.closedUnlitBlindTex as THREE.CanvasTexture;
       const lateWhiteTex = m.userData.lateNightWhiteBlindTex as THREE.CanvasTexture;
       const lateEmissiveTex = m.userData.lateNightWhiteEmissiveTex as THREE.CanvasTexture;
       const lMat = this.schoolBuildingLightMat;
+      const l5Mat = this.bldg5LightMat;
       const wMat = this.schoolBuildingWindowMat;
+      const b7Win = this.building7WindowMat;
+      const b7Light = this.building7LightMat;
+
+      const applyPair = (
+        glass: THREE.MeshStandardMaterial,
+        light: THREE.MeshStandardMaterial,
+        litInNight: boolean
+      ) => {
+        if (mode === 'day') {
+          glass.map = null;
+          glass.emissiveMap = null;
+          glass.color.setHex(0xbae6fd);
+          glass.emissive.setHex(0x000000);
+          glass.emissiveIntensity = 0;
+          glass.transparent = true;
+          glass.opacity = 0.24;
+          glass.roughness = 0.12;
+          glass.metalness = 0.25;
+          glass.depthWrite = false;
+
+          light.color.setHex(0xe2e8f0);
+          light.emissive.setHex(0xfef08a);
+          light.emissiveIntensity = 0.08;
+        } else if (mode === 'evening') {
+          glass.map = blindTex;
+          glass.emissiveMap = blindTex;
+          glass.color.setHex(0xfde68a);
+          glass.emissive.setHex(0xfde047);
+          glass.emissiveIntensity = 0.44;
+          glass.transparent = false;
+          glass.opacity = 1.0;
+          glass.roughness = 0.6;
+          glass.metalness = 0.05;
+          glass.depthWrite = true;
+
+          light.color.setHex(0xfffbeb);
+          light.emissive.setHex(0xfef08a);
+          light.emissiveIntensity = 0.84;
+        } else if (mode === 'lateNight') {
+          glass.map = lateWhiteTex;
+          glass.emissiveMap = lateEmissiveTex;
+          glass.color.setHex(0xffffff);
+          glass.emissive.setHex(0xffffff);
+          glass.emissiveIntensity = 1.15;
+          glass.transparent = false;
+          glass.opacity = 1.0;
+          glass.roughness = 0.62;
+          glass.metalness = 0.04;
+          glass.depthWrite = true;
+
+          light.color.setHex(0xffffff);
+          light.emissive.setHex(0xf8fafc);
+          light.emissiveIntensity = 0.28;
+        } else if (litInNight) {
+          glass.map = blindTex;
+          glass.emissiveMap = blindTex;
+          glass.color.setHex(0xfef9c3);
+          glass.emissive.setHex(0xfde047);
+          glass.emissiveIntensity = 1.48;
+          glass.transparent = false;
+          glass.opacity = 1.0;
+          glass.roughness = 0.55;
+          glass.metalness = 0.04;
+          glass.depthWrite = true;
+
+          light.color.setHex(0xfffbeb);
+          light.emissive.setHex(0xfef08a);
+          light.emissiveIntensity = 2.8;
+        } else {
+          // Night mode lights OFF (Buildings 1, 2, 3, 4, 6)
+          glass.map = unlitBlindTex;
+          glass.emissiveMap = null;
+          glass.color.setHex(0x475569);
+          glass.emissive.setHex(0x000000);
+          glass.emissiveIntensity = 0;
+          glass.transparent = false;
+          glass.opacity = 1.0;
+          glass.roughness = 0.72;
+          glass.metalness = 0.04;
+          glass.depthWrite = true;
+
+          light.color.setHex(0x334155);
+          light.emissive.setHex(0x000000);
+          light.emissiveIntensity = 0;
+        }
+        glass.needsUpdate = true;
+        light.needsUpdate = true;
+      };
+
+      applyPair(m, lMat, false);
+      applyPair(m5, l5Mat, true);
 
       if (mode === 'day') {
-        m.map = null;
-        m.emissiveMap = null;
-        m.color.setHex(0xbae6fd);
-        m.emissive.setHex(0x000000);
-        m.emissiveIntensity = 0;
-        m.transparent = true;
-        m.opacity = 0.24;
-        m.roughness = 0.12;
-        m.metalness = 0.25;
-        m.depthWrite = false;
-
-        lMat.color.setHex(0xe2e8f0);
-        lMat.emissive.setHex(0xfef08a);
-        lMat.emissiveIntensity = 0.08;
-
         wMat.color.setHex(0x264b70);
         wMat.emissive.setHex(0x1e3a8a);
         wMat.emissiveIntensity = 0.15;
+
+        b7Win.color.setHex(0x3b82f6);
+        b7Win.emissive.setHex(0x1e3a8a);
+        b7Win.emissiveIntensity = 0.18;
+        b7Light.color.setHex(0xfffbeb);
+        b7Light.emissive.setHex(0xfef08a);
+        b7Light.emissiveIntensity = 0.08;
       } else if (mode === 'evening') {
-        // Evening: Buildings 1-6 close windows with soft 30% warm interior/building lights
-        m.map = blindTex;
-        m.emissiveMap = blindTex;
-        m.color.setHex(0xfde68a);
-        m.emissive.setHex(0xfde047);
-        m.emissiveIntensity = 0.44;
-        m.transparent = false;
-        m.opacity = 1.0;
-        m.roughness = 0.6;
-        m.metalness = 0.05;
-        m.depthWrite = true;
-
-        lMat.color.setHex(0xfffbeb);
-        lMat.emissive.setHex(0xfef08a);
-        lMat.emissiveIntensity = 0.84;
-
         wMat.color.setHex(0xfef08a);
         wMat.emissive.setHex(0xf59e0b);
         wMat.emissiveIntensity = 0.45;
+
+        b7Win.color.setHex(0x3b82f6);
+        b7Win.emissive.setHex(0xf59e0b);
+        b7Win.emissiveIntensity = 0.65;
+        b7Light.color.setHex(0xfffbeb);
+        b7Light.emissive.setHex(0xfef08a);
+        b7Light.emissiveIntensity = 1.2;
       } else if (mode === 'lateNight') {
-        // Late Night: 10% white light on each floor (remaining 90% unlit dark blinds)
-        m.map = lateWhiteTex;
-        m.emissiveMap = lateEmissiveTex;
-        m.color.setHex(0xffffff);
-        m.emissive.setHex(0xffffff);
-        m.emissiveIntensity = 1.15;
-        m.transparent = false;
-        m.opacity = 1.0;
-        m.roughness = 0.62;
-        m.metalness = 0.04;
-        m.depthWrite = true;
-
-        lMat.color.setHex(0xffffff);
-        lMat.emissive.setHex(0xf8fafc);
-        lMat.emissiveIntensity = 0.28;
-
         wMat.color.setHex(0xe2e8f0);
         wMat.emissive.setHex(0xf8fafc);
         wMat.emissiveIntensity = 0.15;
+
+        b7Win.color.setHex(0x3b82f6);
+        b7Win.emissive.setHex(0xf8fafc);
+        b7Win.emissiveIntensity = 0.15;
+        b7Light.color.setHex(0xffffff);
+        b7Light.emissive.setHex(0xf8fafc);
+        b7Light.emissiveIntensity = 0.28;
       } else {
-        // Night: Buildings 1-6 close windows AND turn ON warm room lights inside
-        m.map = blindTex;
-        m.emissiveMap = blindTex;
-        m.color.setHex(0xfef9c3);
-        m.emissive.setHex(0xfde047);
-        m.emissiveIntensity = 1.48;
-        m.transparent = false;
-        m.opacity = 1.0;
-        m.roughness = 0.55;
-        m.metalness = 0.04;
-        m.depthWrite = true;
-
-        lMat.color.setHex(0xfffbeb);
-        lMat.emissive.setHex(0xfef08a);
-        lMat.emissiveIntensity = 2.8;
-
         wMat.color.setHex(0xfef08a);
         wMat.emissive.setHex(0xfde047);
         wMat.emissiveIntensity = 1.5;
+
+        // Night mode lights OFF for Building 7
+        b7Win.color.setHex(0x1e293b);
+        b7Win.emissive.setHex(0x000000);
+        b7Win.emissiveIntensity = 0;
+        b7Light.color.setHex(0x334155);
+        b7Light.emissive.setHex(0x000000);
+        b7Light.emissiveIntensity = 0;
       }
-      m.needsUpdate = true;
-      lMat.needsUpdate = true;
       wMat.needsUpdate = true;
+      b7Win.needsUpdate = true;
+      b7Light.needsUpdate = true;
     },
     lampGlowMat: regMat(
       new THREE.MeshStandardMaterial({

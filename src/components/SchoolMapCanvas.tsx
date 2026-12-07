@@ -292,8 +292,13 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       for (let i = 0; i < animHandles.nightLights.length; i++) {
         const nl = animHandles.nightLights[i];
         nl.light.color.setHex(nl.baseColor);
-        nl.light.visible = true;
-        nl.light.intensity = nl.nightIntensity;
+        if (nl.nightOff) {
+          nl.light.visible = false;
+          nl.light.intensity = 0;
+        } else {
+          nl.light.visible = true;
+          nl.light.intensity = nl.nightIntensity;
+        }
       }
       for (let i = 0; i < animHandles.nightGlowMeshes.length; i++) {
         animHandles.nightGlowMeshes[i].visible = true;
@@ -407,45 +412,45 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       }
       setAllPeopleAndTrafficVisibility(animHandles, mode);
     } else {
-      scene.background = new THREE.Color(0xc8e8ff);
+      scene.background = new THREE.Color(0xb6dcf7);
       if (scene.fog instanceof THREE.Fog) {
-        scene.fog.color.setHex(0xc8e8ff);
+        scene.fog.color.setHex(0xb6dcf7);
       }
-      scene.environmentIntensity = 0.7;
+      scene.environmentIntensity = 0.45;
       sunLight.color.setHex(0xfff5e0);
-      sunLight.intensity = 1.085;
+      sunLight.intensity = 0.78;
       sunLight.position.set(75, 115, 85);
       hemiLight.color.setHex(0x9bd6ff);
       hemiLight.groundColor.setHex(0x709e58);
-      hemiLight.intensity = 0.63;
+      hemiLight.intensity = 0.46;
       rimLight.color.setHex(0xdbeafe);
-      rimLight.intensity = 0.315;
-      renderer.toneMappingExposure = 0.96;
+      rimLight.intensity = 0.22;
+      renderer.toneMappingExposure = 0.82;
       stars.visible = false;
       moonGroup.visible = false;
-      mats.cloudMat.color.setHex(0xffffff);
+      mats.cloudMat.color.setHex(0xf1f5f9);
       mats.setShowcaseWindowsMode('day');
       mats.windowGlass.emissive.setHex(0x1e3a8a);
-      mats.windowGlass.emissiveIntensity = 0.18;
-      mats.lampGlowMat.emissiveIntensity = 0.12;
+      mats.windowGlass.emissiveIntensity = 0.14;
+      mats.lampGlowMat.emissiveIntensity = 0.08;
       mats.buildingLightMat.color.setHex(0xfffbeb);
       mats.buildingLightMat.emissive.setHex(0xfef08a);
-      mats.buildingLightMat.emissiveIntensity = 0.08;
-      mats.domeLightMat.emissiveIntensity = 0.1;
-      mats.garageLightMat.emissiveIntensity = 0.1;
-      mats.stadiumFloodMat.emissiveIntensity = 0.1;
+      mats.buildingLightMat.emissiveIntensity = 0.06;
+      mats.domeLightMat.emissiveIntensity = 0.08;
+      mats.garageLightMat.emissiveIntensity = 0.08;
+      mats.stadiumFloodMat.emissiveIntensity = 0.08;
       mats.cafeGlowMat.color.setHex(0xffedd5);
       mats.cafeGlowMat.emissive.setHex(0xfb923c);
-      mats.cafeGlowMat.emissiveIntensity = 0.1;
-      mats.streetLampMat.emissiveIntensity = 0.12;
-      mats.parkLampMat.emissiveIntensity = 0.12;
-      mats.tvScreenMat.emissiveIntensity = 0.35;
-      mats.cafeMenuTvMat.emissiveIntensity = 0.45;
-      mats.pcMonitorMat.emissiveIntensity = 0.45;
-      mats.astronomyWallMat.emissiveIntensity = 0.45;
-      mats.movieScreenMat.emissiveIntensity = 1.5;
-      mats.waterfallStream.emissiveIntensity = 0.22;
-      mats.waterfallFoam.emissiveIntensity = 0.28;
+      mats.cafeGlowMat.emissiveIntensity = 0.08;
+      mats.streetLampMat.emissiveIntensity = 0.08;
+      mats.parkLampMat.emissiveIntensity = 0.08;
+      mats.tvScreenMat.emissiveIntensity = 0.3;
+      mats.cafeMenuTvMat.emissiveIntensity = 0.35;
+      mats.pcMonitorMat.emissiveIntensity = 0.35;
+      mats.astronomyWallMat.emissiveIntensity = 0.35;
+      mats.movieScreenMat.emissiveIntensity = 1.2;
+      mats.waterfallStream.emissiveIntensity = 0.18;
+      mats.waterfallFoam.emissiveIntensity = 0.22;
       for (let i = 0; i < animHandles.nightLights.length; i++) {
         const nl = animHandles.nightLights[i];
         nl.light.color.setHex(nl.baseColor);
@@ -460,7 +465,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         lu.bulb.material = lu.litMat;
         lu.halo.visible = false;
       }
-      mats.reunion77SignMat.emissiveIntensity = 0.58;
+      mats.reunion77SignMat.emissiveIntensity = 0.45;
       for (let i = 0; i < animHandles.concertBand.beamCones.length; i++) {
         const bc = animHandles.concertBand.beamCones[i];
         bc.mesh.visible = true;
