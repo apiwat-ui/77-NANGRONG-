@@ -105,7 +105,7 @@ export interface CampusMaterials {
   nightOffWarmMat: THREE.MeshStandardMaterial;
   nightOffTvMat: THREE.MeshStandardMaterial;
   nightOffPcMat: THREE.MeshStandardMaterial;
-  setShowcaseWindowsMode: (mode: 'day' | 'evening' | 'night' | 'lateNight') => void;
+  setShowcaseWindowsMode: (mode: 'day' | 'evening' | 'night') => void;
   movieScreenMat: THREE.MeshStandardMaterial;
   updateMovieScreen: (elapsed: number) => void;
   lampGlowMat: THREE.MeshStandardMaterial;
@@ -1898,63 +1898,6 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
       closedUnlitBlindTex.wrapS = THREE.RepeatWrapping;
       closedUnlitBlindTex.repeat.set(4, 1);
 
-      const lateNightWhiteBlindTex = regTex(
-        makeCanvasTexture(
-          512,
-          256,
-          (ctx, w, h) => {
-            // 90% unlit dark blinds + 10% cool-white lit window bay per floor
-            const grad = ctx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, '#334155');
-            grad.addColorStop(0.5, '#1e293b');
-            grad.addColorStop(1, '#0f172a');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, w, h);
-
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
-            for (let y = 8; y < h; y += 14) {
-              ctx.fillRect(0, y, w, 3);
-            }
-
-            // 10% width cool-white illuminated room section
-            const litX = Math.round(w * 0.14);
-            const litW = Math.round(w * 0.1);
-            const whiteGrad = ctx.createLinearGradient(0, 0, 0, h);
-            whiteGrad.addColorStop(0, '#ffffff');
-            whiteGrad.addColorStop(0.65, '#f8fafc');
-            whiteGrad.addColorStop(1, '#e2e8f0');
-            ctx.fillStyle = whiteGrad;
-            ctx.fillRect(litX, 0, litW, h);
-
-            ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
-            for (let y = 8; y < h; y += 14) {
-              ctx.fillRect(litX, y, litW, 2);
-            }
-          },
-          maxAniso
-        )
-      );
-      lateNightWhiteBlindTex.wrapS = THREE.ClampToEdgeWrapping;
-      lateNightWhiteBlindTex.repeat.set(1, 1);
-
-      const lateNightWhiteEmissiveTex = regTex(
-        makeCanvasTexture(
-          512,
-          256,
-          (ctx, w, h) => {
-            ctx.fillStyle = '#000000';
-            ctx.fillRect(0, 0, w, h);
-            const litX = Math.round(w * 0.14);
-            const litW = Math.round(w * 0.1);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(litX, 0, litW, h);
-          },
-          maxAniso
-        )
-      );
-      lateNightWhiteEmissiveTex.wrapS = THREE.ClampToEdgeWrapping;
-      lateNightWhiteEmissiveTex.repeat.set(1, 1);
-
       const mat = regMat(
         new THREE.MeshStandardMaterial({
           color: 0xbae6fd,
@@ -1967,8 +1910,6 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
       );
       mat.userData.closedBlindTex = closedBlindTex;
       mat.userData.closedUnlitBlindTex = closedUnlitBlindTex;
-      mat.userData.lateNightWhiteBlindTex = lateNightWhiteBlindTex;
-      mat.userData.lateNightWhiteEmissiveTex = lateNightWhiteEmissiveTex;
       return mat;
     })(),
     bldg5ShowcaseGlass: regMat(
@@ -2072,13 +2013,11 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
         roughness: 0.25,
       })
     ),
-    setShowcaseWindowsMode: function (mode: 'day' | 'evening' | 'night' | 'lateNight') {
+    setShowcaseWindowsMode: function (mode: 'day' | 'evening' | 'night') {
       const m = this.buildingShowcaseGlass;
       const m5 = this.bldg5ShowcaseGlass;
       const blindTex = m.userData.closedBlindTex as THREE.CanvasTexture;
       const unlitBlindTex = m.userData.closedUnlitBlindTex as THREE.CanvasTexture;
-      const lateWhiteTex = m.userData.lateNightWhiteBlindTex as THREE.CanvasTexture;
-      const lateEmissiveTex = m.userData.lateNightWhiteEmissiveTex as THREE.CanvasTexture;
       const lMat = this.schoolBuildingLightMat;
       const l5Mat = this.bldg5LightMat;
       const wMat = this.schoolBuildingWindowMat;
@@ -2125,21 +2064,6 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
           light.color.setHex(0xfffbeb);
           light.emissive.setHex(0xfef08a);
           light.emissiveIntensity = 0.84;
-        } else if (mode === 'lateNight') {
-          glass.map = lateWhiteTex;
-          glass.emissiveMap = lateEmissiveTex;
-          glass.color.setHex(0xffffff);
-          glass.emissive.setHex(0xffffff);
-          glass.emissiveIntensity = 1.15;
-          glass.transparent = false;
-          glass.opacity = 1.0;
-          glass.roughness = 0.62;
-          glass.metalness = 0.04;
-          glass.depthWrite = true;
-
-          light.color.setHex(0xffffff);
-          light.emissive.setHex(0xf8fafc);
-          light.emissiveIntensity = 0.28;
         } else if (litInNight) {
           glass.map = blindTex;
           glass.emissiveMap = blindTex;
@@ -2223,28 +2147,6 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
         noTv.emissiveIntensity = 0.55;
         noPc.color.setHex(0xffffff);
         noPc.emissiveIntensity = 0.5;
-      } else if (mode === 'lateNight') {
-        wMat.color.setHex(0xe2e8f0);
-        wMat.emissive.setHex(0xf8fafc);
-        wMat.emissiveIntensity = 0.15;
-
-        for (const winM of [b7Win, noWin]) {
-          winM.color.setHex(0x3b82f6);
-          winM.emissive.setHex(0xf8fafc);
-          winM.emissiveIntensity = 0.15;
-        }
-        for (const lightM of [b7Light, noLight]) {
-          lightM.color.setHex(0xffffff);
-          lightM.emissive.setHex(0xf8fafc);
-          lightM.emissiveIntensity = 0.28;
-        }
-        noWarm.color.setHex(0xffffff);
-        noWarm.emissive.setHex(0xf8fafc);
-        noWarm.emissiveIntensity = 0.26;
-        noTv.color.setHex(0xffffff);
-        noTv.emissiveIntensity = 0;
-        noPc.color.setHex(0xffffff);
-        noPc.emissiveIntensity = 0;
       } else {
         // Night mode lights OFF for Building 5 lobby, Building 7, and all requested dark buildings/rooms
         wMat.color.setHex(0x1e293b);

@@ -24,9 +24,9 @@ import {
   WalkInteractionManager,
 } from '../three/walkInteractions';
 
-export type LightingMode = 'day' | 'evening' | 'night' | 'lateNight';
+export type LightingMode = 'day' | 'evening' | 'night';
 export type LabelMode = 'priority' | 'all' | 'hidden';
-export type AutoPreviewMode = 'off' | 'tour' | 'orbit360';
+export type AutoPreviewMode = 'off' | 'orbit360';
 
 export interface WalkInputState {
   joyX: number;
@@ -46,7 +46,6 @@ export interface SchoolMapCanvasProps {
   walkInputRef: React.MutableRefObject<WalkInputState>;
   resetToken: number;
   onSelectLocation: (id: string | null) => void;
-  onAdvanceAutoPreview: () => void;
   onStopAutoPreview: () => void;
   onEnterWalkMode: () => void;
   onWalkPromptChange?: (prompt: WalkActionPrompt | null) => void;
@@ -79,7 +78,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
   walkInputRef,
   resetToken,
   onSelectLocation,
-  onAdvanceAutoPreview,
   onStopAutoPreview,
   onEnterWalkMode,
   onWalkPromptChange,
@@ -98,9 +96,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
   const lightingModeRef = useRef<LightingMode>(lightingMode);
   const autoPreviewModeRef = useRef<AutoPreviewMode>(autoPreviewMode);
   const walkModeRef = useRef<boolean>(walkMode);
-  const autoDwellTimerRef = useRef<number>(0);
   const onSelectRef = useRef(onSelectLocation);
-  const onAdvanceAutoPreviewRef = useRef(onAdvanceAutoPreview);
   const onStopAutoPreviewRef = useRef(onStopAutoPreview);
   const onEnterWalkModeRef = useRef(onEnterWalkMode);
   const onWalkPromptRef = useRef(onWalkPromptChange);
@@ -130,57 +126,15 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     playerHandle: ExplorerCharacterHandle;
     mpClient: MultiplayerClient;
     controls: OrbitControls;
+    isSoftwareGl: boolean;
     onWalkModeChanged: (active: boolean) => void;
   } | null>(null);
-
-  const setAllPeopleAndTrafficVisibility = (
-    animHandles: AnimatedSceneHandles,
-    mode: LightingMode
-  ) => {
-    const showPeople = mode !== 'lateNight';
-
-    for (let i = 0; i < animHandles.students.length; i++) {
-      animHandles.students[i].mesh.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.sportPlayers.length; i++) {
-      animHandles.sportPlayers[i].mesh.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.trackMovers.length; i++) {
-      animHandles.trackMovers[i].mesh.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.workers.length; i++) {
-      animHandles.workers[i].group.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.thaiMusicians.length; i++) {
-      animHandles.thaiMusicians[i].group.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.indoorActors.length; i++) {
-      animHandles.indoorActors[i].group.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.concertBand.performers.length; i++) {
-      animHandles.concertBand.performers[i].group.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.peopleGroups.length; i++) {
-      animHandles.peopleGroups[i].visible = showPeople;
-    }
-
-    // Traffic: all vehicles active in day/evening/night; strictly 3 cars driving in lateNight
-    for (let i = 0; i < animHandles.cars.length; i++) {
-      animHandles.cars[i].mesh.visible = mode !== 'lateNight' || i < 3;
-    }
-    for (let i = 0; i < animHandles.parkingCars.length; i++) {
-      animHandles.parkingCars[i].mesh.visible = showPeople;
-    }
-    for (let i = 0; i < animHandles.motorcycleMovers.length; i++) {
-      animHandles.motorcycleMovers[i].mesh.visible = showPeople;
-    }
-  };
 
   const applyLightingMode = (
     rig: NonNullable<typeof sceneLightingRef.current>,
     mode: LightingMode
   ) => {
-    const { scene, renderer, sunLight, hemiLight, rimLight, stars, moonGroup, mats, animHandles } = rig;
+    const { scene, renderer, sunLight, hemiLight, rimLight, stars, moonGroup, mats, animHandles, isSoftwareGl } = rig;
     if (mode === 'evening') {
       scene.background = new THREE.Color(0xffcfa8);
       if (scene.fog instanceof THREE.Fog) {
@@ -190,6 +144,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       sunLight.color.setHex(0xff9f5a);
       sunLight.intensity = 1.7;
       sunLight.position.set(115, 42, 75);
+      sunLight.castShadow = !isSoftwareGl;
       hemiLight.color.setHex(0xffc899);
       hemiLight.groundColor.setHex(0x6b5344);
       hemiLight.intensity = 0.75;
@@ -223,19 +178,15 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       mats.movieScreenMat.emissiveIntensity = 1.8;
       mats.waterfallStream.emissiveIntensity = 0.25;
       mats.waterfallFoam.emissiveIntensity = 0.3;
+      // Keep PointLights off in Evening mode (warm sunset directional + emissive lamps/windows handle twilight without 18x per-pixel PointLight + shadow cost)
       for (let i = 0; i < animHandles.nightLights.length; i++) {
         const nl = animHandles.nightLights[i];
         nl.light.color.setHex(nl.baseColor);
-        nl.light.visible = true;
-        nl.light.intensity = nl.eveningIntensity;
+        nl.light.visible = false;
+        nl.light.intensity = 0;
       }
       for (let i = 0; i < animHandles.nightGlowMeshes.length; i++) {
         animHandles.nightGlowMeshes[i].visible = true;
-      }
-      for (let i = 0; i < animHandles.lampUnits.length; i++) {
-        const lu = animHandles.lampUnits[i];
-        lu.bulb.material = lu.litMat;
-        lu.halo.visible = true;
       }
       mats.reunion77SignMat.emissiveIntensity = 0.95;
       for (let i = 0; i < animHandles.concertBand.beamCones.length; i++) {
@@ -246,7 +197,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       for (let i = 0; i < animHandles.concertBand.stageLamps.length; i++) {
         animHandles.concertBand.stageLamps[i].mat.emissiveIntensity = 1.6;
       }
-      setAllPeopleAndTrafficVisibility(animHandles, mode);
     } else if (mode === 'night') {
       scene.background = new THREE.Color(0x020611);
       if (scene.fog instanceof THREE.Fog) {
@@ -256,11 +206,13 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       sunLight.color.setHex(0x4f75b8);
       sunLight.intensity = 0.12;
       sunLight.position.set(-65, 95, 70);
+      // Skip full-scene shadow map pass & PCF sampling in night mode for smooth framerate
+      sunLight.castShadow = false;
       hemiLight.color.setHex(0x162447);
       hemiLight.groundColor.setHex(0x04070f);
-      hemiLight.intensity = 0.14;
+      hemiLight.intensity = 0.16;
       rimLight.color.setHex(0x3b82f6);
-      rimLight.intensity = 0.07;
+      rimLight.intensity = 0.08;
       renderer.toneMappingExposure = 1.06;
       stars.visible = true;
       moonGroup.visible = false;
@@ -304,11 +256,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         const mesh = animHandles.nightGlowMeshes[i];
         mesh.visible = !mesh.userData.nightOff;
       }
-      for (let i = 0; i < animHandles.lampUnits.length; i++) {
-        const lu = animHandles.lampUnits[i];
-        lu.bulb.material = lu.litMat;
-        lu.halo.visible = true;
-      }
       mats.reunion77SignMat.emissiveIntensity = 1.28;
       for (let i = 0; i < animHandles.concertBand.beamCones.length; i++) {
         const bc = animHandles.concertBand.beamCones[i];
@@ -318,100 +265,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       for (let i = 0; i < animHandles.concertBand.stageLamps.length; i++) {
         animHandles.concertBand.stageLamps[i].mat.emissiveIntensity = 2.4;
       }
-      setAllPeopleAndTrafficVisibility(animHandles, mode);
-    } else if (mode === 'lateNight') {
-      scene.background = new THREE.Color(0x01030a);
-      if (scene.fog instanceof THREE.Fog) {
-        scene.fog.color.setHex(0x01030a);
-      }
-      scene.environmentIntensity = 0.02;
-      sunLight.color.setHex(0x3b5998);
-      sunLight.intensity = 0.07;
-      sunLight.position.set(-65, 95, 70);
-      hemiLight.color.setHex(0x0f172a);
-      hemiLight.groundColor.setHex(0x02040a);
-      hemiLight.intensity = 0.08;
-      rimLight.color.setHex(0x2563eb);
-      rimLight.intensity = 0.04;
-      renderer.toneMappingExposure = 0.96;
-      stars.visible = true;
-      moonGroup.visible = true;
-      mats.cloudMat.color.setHex(0x0f172a);
-      // Every building turns on 10% cool-white light per floor
-      mats.setShowcaseWindowsMode('lateNight');
-      mats.windowGlass.emissive.setHex(0xf8fafc);
-      mats.windowGlass.emissiveIntensity = 0.15;
-      mats.lampGlowMat.emissiveIntensity = 0.55;
-      mats.buildingLightMat.color.setHex(0xffffff);
-      mats.buildingLightMat.emissive.setHex(0xf8fafc);
-      mats.buildingLightMat.emissiveIntensity = 0.28;
-      mats.cafeGlowMat.color.setHex(0xffffff);
-      mats.cafeGlowMat.emissive.setHex(0xf8fafc);
-      mats.cafeGlowMat.emissiveIntensity = 0.26;
-      // Domes & Garages turned ON
-      mats.domeLightMat.emissiveIntensity = 2.6;
-      mats.garageLightMat.emissiveIntensity = 2.4;
-      mats.stadiumFloodMat.emissiveIntensity = 0;
-      // Street/road lamps boosted by +30% brightness
-      mats.streetLampMat.emissiveIntensity = 1.95;
-      mats.parkLampMat.emissiveIntensity = 1.5;
-      mats.haloWarmMat.opacity = 0.286;
-      mats.haloCoolMat.opacity = 0.28;
-      mats.tvScreenMat.emissiveIntensity = 0;
-      mats.cafeMenuTvMat.emissiveIntensity = 0;
-      mats.pcMonitorMat.emissiveIntensity = 0;
-      mats.astronomyWallMat.emissiveIntensity = 0.05;
-      mats.movieScreenMat.emissiveIntensity = 0.04;
-      mats.waterfallStream.emissiveIntensity = 0.25;
-      mats.waterfallFoam.emissiveIntensity = 0.3;
-
-      for (let i = 0; i < animHandles.nightLights.length; i++) {
-        const nl = animHandles.nightLights[i];
-        if (nl.category === 'construction' || nl.category === 'stadium') {
-          nl.light.visible = false;
-          nl.light.intensity = 0;
-        } else if (nl.category === 'dome' || nl.category === 'garage') {
-          nl.light.color.setHex(nl.baseColor);
-          nl.light.visible = true;
-          nl.light.intensity = nl.nightIntensity;
-        } else if (nl.category === 'building') {
-          // 10% white illumination per building
-          nl.light.color.setHex(0xf8fafc);
-          nl.light.visible = true;
-          nl.light.intensity = nl.nightIntensity * 0.1;
-        } else if (nl.category === 'road') {
-          // Road lighting boosted +30% over late-night baseline
-          nl.light.color.setHex(nl.baseColor);
-          nl.light.visible = true;
-          nl.light.intensity = nl.nightIntensity * 0.845;
-        } else {
-          // Remaining park/misc lights keep 75% off rule
-          const keepOn = i % 4 === 0;
-          nl.light.color.setHex(nl.baseColor);
-          nl.light.visible = keepOn;
-          nl.light.intensity = keepOn ? nl.nightIntensity * 0.65 : 0;
-        }
-      }
-      for (let i = 0; i < animHandles.nightGlowMeshes.length; i++) {
-        const mesh = animHandles.nightGlowMeshes[i];
-        const cat = mesh.userData.category as string | undefined;
-        mesh.visible = cat === 'dome' || cat === 'garage';
-      }
-      // 75% of lamp posts off (lit street lamps glow +30% brighter); construction floods off
-      for (let i = 0; i < animHandles.lampUnits.length; i++) {
-        const lu = animHandles.lampUnits[i];
-        const keepOn = !lu.isConstruction && i % 4 === 0;
-        lu.bulb.material = keepOn ? lu.litMat : mats.lampOffMat;
-        lu.halo.visible = keepOn;
-      }
-      mats.reunion77SignMat.emissiveIntensity = 0.12;
-      for (let i = 0; i < animHandles.concertBand.beamCones.length; i++) {
-        animHandles.concertBand.beamCones[i].mesh.visible = false;
-      }
-      for (let i = 0; i < animHandles.concertBand.stageLamps.length; i++) {
-        animHandles.concertBand.stageLamps[i].mat.emissiveIntensity = 0.08;
-      }
-      setAllPeopleAndTrafficVisibility(animHandles, mode);
     } else {
       scene.background = new THREE.Color(0xb6dcf7);
       if (scene.fog instanceof THREE.Fog) {
@@ -421,6 +274,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       sunLight.color.setHex(0xfff5e0);
       sunLight.intensity = 0.78;
       sunLight.position.set(75, 115, 85);
+      sunLight.castShadow = !isSoftwareGl;
       hemiLight.color.setHex(0x9bd6ff);
       hemiLight.groundColor.setHex(0x709e58);
       hemiLight.intensity = 0.46;
@@ -461,11 +315,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       for (let i = 0; i < animHandles.nightGlowMeshes.length; i++) {
         animHandles.nightGlowMeshes[i].visible = false;
       }
-      for (let i = 0; i < animHandles.lampUnits.length; i++) {
-        const lu = animHandles.lampUnits[i];
-        lu.bulb.material = lu.litMat;
-        lu.halo.visible = false;
-      }
       mats.reunion77SignMat.emissiveIntensity = 0.45;
       for (let i = 0; i < animHandles.concertBand.beamCones.length; i++) {
         const bc = animHandles.concertBand.beamCones[i];
@@ -475,7 +324,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       for (let i = 0; i < animHandles.concertBand.stageLamps.length; i++) {
         animHandles.concertBand.stageLamps[i].mat.emissiveIntensity = 0.9;
       }
-      setAllPeopleAndTrafficVisibility(animHandles, mode);
     }
   };
 
@@ -509,7 +357,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
 
   useEffect(() => {
     autoPreviewModeRef.current = autoPreviewMode;
-    autoDwellTimerRef.current = 0;
     if (autoPreviewMode === 'orbit360') {
       cameraFlightRef.current.camPos.copy(AERIAL_ORBIT_CAM);
       cameraFlightRef.current.targetPos.copy(AERIAL_ORBIT_TARGET);
@@ -519,7 +366,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
 
   useEffect(() => {
     onSelectRef.current = onSelectLocation;
-    onAdvanceAutoPreviewRef.current = onAdvanceAutoPreview;
     onStopAutoPreviewRef.current = onStopAutoPreview;
     onEnterWalkModeRef.current = onEnterWalkMode;
     onWalkPromptRef.current = onWalkPromptChange;
@@ -527,7 +373,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     onGoldenAuraRef.current = onGoldenAuraChange;
   }, [
     onSelectLocation,
-    onAdvanceAutoPreview,
     onStopAutoPreview,
     onEnterWalkMode,
     onWalkPromptChange,
@@ -547,8 +392,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     const rig = sceneLightingRef.current;
     if (!rig) return;
     applyLightingMode(rig, lightingMode);
-    rig.playerHandle.fillLight.visible = lightingMode === 'night' || lightingMode === 'lateNight';
-    rig.playerHandle.fillLight.intensity = lightingMode === 'lateNight' ? 1.4 : lightingMode === 'night' ? 0.8 : 0;
+    rig.playerHandle.fillLight.visible = lightingMode === 'night' && walkModeRef.current;
+    rig.playerHandle.fillLight.intensity = lightingMode === 'night' ? 0.85 : 0;
   }, [lightingMode]);
 
   useEffect(() => {
@@ -593,12 +438,12 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     const height = container.clientHeight || window.innerHeight;
 
     renderer.setSize(width, height);
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(renderer.domElement);
 
     // Scene & Fog
@@ -924,9 +769,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     playerHandle.shadowMesh.position.set(playerPos.x, playerPos.y + 0.03, playerPos.z);
     playerHandle.shadowMesh.visible = walkModeRef.current;
     playerHandle.fillLight.visible =
-      lightingModeRef.current === 'night' || lightingModeRef.current === 'lateNight';
-    playerHandle.fillLight.intensity =
-      lightingModeRef.current === 'lateNight' ? 1.4 : lightingModeRef.current === 'night' ? 0.8 : 0;
+      lightingModeRef.current === 'night' && walkModeRef.current;
+    playerHandle.fillLight.intensity = lightingModeRef.current === 'night' ? 0.85 : 0;
     scene.add(playerHandle.group);
     scene.add(playerHandle.shadowMesh);
 
@@ -934,6 +778,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       controls.enabled = !active;
       playerHandle.group.visible = active;
       playerHandle.shadowMesh.visible = active;
+      playerHandle.fillLight.visible = active && lightingModeRef.current === 'night';
       if (active) {
         cameraFlightRef.current.active = false;
         camYaw = playerYaw;
@@ -1021,14 +866,23 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       playerHandle,
       mpClient,
       controls,
+      isSoftwareGl,
       onWalkModeChanged,
     };
     sceneLightingRef.current = rig;
-    applyLightingMode(rig, lightingModeRef.current);
 
-    // Pre-warm shaders on GPU
+    // Pre-warm Night, Evening & initial mode shaders on GPU so mode toggles never hitch
     if (!isSoftwareGl) {
+      for (const warmMode of ['night', 'evening'] as const) {
+        if (lightingModeRef.current !== warmMode) {
+          applyLightingMode(rig, warmMode);
+          renderer.compile(scene, camera);
+        }
+      }
+      applyLightingMode(rig, lightingModeRef.current);
       renderer.compile(scene, camera);
+    } else {
+      applyLightingMode(rig, lightingModeRef.current);
     }
 
     // Keyboard input tracking via e.code (works seamlessly for both EN and TH keyboard layouts)
@@ -1261,9 +1115,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       const dt = Math.min(clock.getDelta(), 0.1);
       const elapsed = clock.elapsedTime;
       const curMode = lightingModeRef.current;
-      const isLateNight = curMode === 'lateNight';
 
-      if (!isLateNight && elapsed - lastMovieFrameAt >= 0.05) {
+      if (elapsed - lastMovieFrameAt >= 0.05) {
         lastMovieFrameAt = elapsed;
         mats.updateMovieScreen(elapsed);
       }
@@ -1596,23 +1449,11 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
           controls.target.distanceToSquared(_targetGoal) < 0.05
         ) {
           cameraFlightRef.current.active = false;
-          autoDwellTimerRef.current = 0;
         }
       } else if (autoPreviewModeRef.current === 'orbit360') {
         // Elevated bird's-eye 360-degree continuous orbital preview around campus
         _orbitOffset.copy(camera.position).sub(controls.target).applyAxisAngle(_yAxis, dt * 0.24);
         camera.position.copy(controls.target).add(_orbitOffset);
-      } else if (autoPreviewModeRef.current === 'tour') {
-        // Gentle scenic orbit while dwelling on current landmark before advancing tour
-        if (!isSoftwareGl) {
-          _orbitOffset.copy(camera.position).sub(controls.target).applyAxisAngle(_yAxis, dt * 0.22);
-          camera.position.copy(controls.target).add(_orbitOffset);
-        }
-        autoDwellTimerRef.current += dt;
-        if (autoDwellTimerRef.current >= 3.8) {
-          autoDwellTimerRef.current = 0;
-          onAdvanceAutoPreviewRef.current();
-        }
       }
       }
 
@@ -1622,10 +1463,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         const showRemote = rs.walkMode;
         entry.handle.group.visible = showRemote;
         entry.handle.shadowMesh.visible = showRemote && !(rs.vehicleIdx !== null && rs.seated);
-        entry.handle.fillLight.visible =
-          showRemote && (curMode === 'night' || curMode === 'lateNight');
-        entry.handle.fillLight.intensity =
-          curMode === 'lateNight' ? 1.4 : curMode === 'night' ? 0.8 : 0;
+        entry.handle.fillLight.visible = showRemote && curMode === 'night';
+        entry.handle.fillLight.intensity = curMode === 'night' ? 0.85 : 0;
 
         if (!showRemote) {
           entry.handle.setGoldenAura(false, elapsed);
@@ -1694,7 +1533,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         const flag = animHandles.flags[i];
         flag.rotation.y = Math.sin(elapsed * 3.2 + i) * 0.14;
       }
-      if (animHandles.craneArm && !isLateNight) {
+      if (animHandles.craneArm) {
         animHandles.craneArm.rotation.y = Math.sin(elapsed * 0.35) * 0.65;
       }
       for (let i = 0; i < animHandles.clouds.length; i++) {
@@ -1702,8 +1541,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         c.mesh.position.x += c.speed * dt;
         if (c.mesh.position.x > 135) c.mesh.position.x = -125;
       }
-      const activeCarCount = isLateNight ? Math.min(3, animHandles.cars.length) : animHandles.cars.length;
-      for (let i = 0; i < activeCarCount; i++) {
+      for (let i = 0; i < animHandles.cars.length; i++) {
         const car = animHandles.cars[i];
         if (car.hijacked) continue;
         if (car.axis === 'x') {
@@ -1729,11 +1567,10 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         sp.mesh.scale.setScalar(pulse);
       }
 
-      if (!isLateNight) {
-        // Giant Dome 1 Fans (stop in lateNight)
-        for (let i = 0; i < animHandles.fans.length; i++) {
-          animHandles.fans[i].rotation.y += dt * (i % 2 === 0 ? 5.2 : 3.2);
-        }
+      // Giant Dome 1 Fans
+      for (let i = 0; i < animHandles.fans.length; i++) {
+        animHandles.fans[i].rotation.y += dt * (i % 2 === 0 ? 5.2 : 3.2);
+      }
 
         for (let i = 0; i < animHandles.students.length; i++) {
           const s = animHandles.students[i];
@@ -2028,7 +1865,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
             p.armR.rotation.set(-1.08, 0, -0.22);
           }
         }
-      }
 
       if (!walkModeRef.current) {
         controls.update();
@@ -2069,6 +1905,11 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       remotePlayers.clear();
       playerHandle.dispose();
       ejectedNpc.dispose();
+      for (const gm of animHandles.nightGlowMeshes) {
+        if ((gm as THREE.Mesh).isMesh) {
+          (gm as THREE.Mesh).geometry.dispose();
+        }
+      }
       for (const bc of animHandles.concertBand.beamCones) {
         bc.mesh.geometry.dispose();
         bc.mat.dispose();

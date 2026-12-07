@@ -151,12 +151,6 @@ export interface AnimatedSceneHandles {
     nightOff?: boolean;
   }[];
   nightGlowMeshes: THREE.Object3D[];
-  lampUnits: {
-    bulb: THREE.Mesh;
-    halo: THREE.Object3D;
-    litMat: THREE.Material;
-    isConstruction?: boolean;
-  }[];
   clickableGroups: THREE.Group[];
   walkable: WalkableGeometryRegistry;
   driveableCars: DriveableCarHandle[];
@@ -1680,7 +1674,6 @@ export function buildNangrongCampus(
     peopleGroups: [],
     nightLights: [],
     nightGlowMeshes: [],
-    lampUnits: [],
     clickableGroups: [],
     walkable: { floors: [], ramps: [], walls: [], seats: [] },
     driveableCars: [],
@@ -1695,6 +1688,7 @@ export function buildNangrongCampus(
   };
   const W = handles.walkable;
 
+  const haloMarkers: { node: THREE.Object3D; radius: number; isCool: boolean; nightOff: boolean }[] = [];
   const addHalo = (
     parent: THREE.Object3D,
     x: number,
@@ -1702,23 +1696,20 @@ export function buildNangrongCampus(
     z: number,
     radius: number,
     mat: THREE.Material,
-    registerInGlowList = true,
-    category: 'dome' | 'garage' | 'other' = 'other',
+    _registerInGlowList = true,
+    _category: 'dome' | 'garage' | 'other' = 'other',
     nightOff = false
   ) => {
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), mat);
-    halo.position.set(x, y, z);
-    halo.visible = false;
-    halo.castShadow = false;
-    halo.receiveShadow = false;
-    halo.userData.noShadow = true;
-    halo.userData.category = category;
-    halo.userData.nightOff = nightOff;
-    parent.add(halo);
-    if (registerInGlowList) {
-      handles.nightGlowMeshes.push(halo);
-    }
-    return halo;
+    const marker = new THREE.Object3D();
+    marker.position.set(x, y, z);
+    parent.add(marker);
+    haloMarkers.push({
+      node: marker,
+      radius,
+      isCool: mat === mats.haloCoolMat,
+      nightOff,
+    });
+    return marker;
   };
 
   const addCampusPointLight = (
@@ -1756,8 +1747,7 @@ export function buildNangrongCampus(
     bulb.position.y = h - 0.04;
     bulb.userData.noShadow = true;
     lamp.add(base, pole, cap, bulb);
-    const halo = addHalo(lamp, 0, h - 0.04, 0, 0.85, mats.haloWarmMat, false);
-    handles.lampUnits.push({ bulb, halo, litMat });
+    addHalo(lamp, 0, h - 0.04, 0, 0.85, mats.haloWarmMat);
     return lamp;
   };
 
@@ -3764,7 +3754,7 @@ export function buildNangrongCampus(
     scene.add(g);
   }
 
-  // 4.3 อาคาร 5 (7 ชั้น สีอิฐเข้ม — บันไดทางขึ้นภายในฝั่งขวาครบชั้น 1,2,3,4,5,6,7 + เดินเข้าห้องได้)
+  // 4.3 อาคาร 5 (7 ชั้น สีอิฐอ่อน-ครีม — บันไดทางขึ้นภายในฝั่งขวาครบชั้น 1,2,3,4,5,6,7 + เดินเข้าห้องได้)
   {
     const g = new THREE.Group();
     const b5ConfDoors = [-7.5, 1.5];
@@ -3776,7 +3766,7 @@ export function buildNangrongCampus(
       depth: 10.5,
       floors: 7,
       floorHeight: 3.1,
-      wallMat: mats.wallDarkBrick,
+      wallMat: mats.wallPeachBrick,
       trimMat: mats.wallCream,
       roofMat: mats.roofMaroon,
       roofType: 'flat',
@@ -3802,6 +3792,72 @@ export function buildNangrongCampus(
     });
     buildBuilding5Interior(b5, mats, handles);
     g.add(b5);
+
+    // Front facade light-brick & cream balcony spandrel panels across all 7 floors (ด้านหน้าอาคารทุกชั้น)
+    {
+      const spandrelZ = 10.5 / 2 + 1.25 - 0.12; // 6.38m: recessed neatly inside cream facade columns
+      const spandrelDummy = new THREE.Object3D();
+      const brickSpandrelMatrices: THREE.Matrix4[] = [];
+      const creamCapMatrices: THREE.Matrix4[] = [];
+      const f0Spans: [number, number][] = [
+        [-11.78, -6.22],
+        [-5.78, -2.4],
+        [2.4, 5.78],
+        [8.7, 11.78],
+      ];
+      const upperSpans: [number, number][] = [
+        [-11.78, -6.22],
+        [-5.78, 5.78],
+        [6.22, 11.78],
+      ];
+
+      for (let f = 0; f < 7; f++) {
+        const fy = 0.5 + f * 3.1;
+        const spans = f === 0 ? f0Spans : upperSpans;
+        for (const [sx0, sx1] of spans) {
+          const sw = sx1 - sx0;
+          const scx = (sx0 + sx1) * 0.5;
+
+          spandrelDummy.position.set(scx, fy + 0.47, spandrelZ);
+          spandrelDummy.rotation.set(0, 0, 0);
+          spandrelDummy.scale.set(sw, 0.46, 0.12);
+          spandrelDummy.updateMatrix();
+          brickSpandrelMatrices.push(spandrelDummy.matrix.clone());
+
+          spandrelDummy.position.set(scx, fy + 0.75, spandrelZ);
+          spandrelDummy.scale.set(sw, 0.1, 0.14);
+          spandrelDummy.updateMatrix();
+          creamCapMatrices.push(spandrelDummy.matrix.clone());
+        }
+      }
+
+      const unitSpandrelGeo = new THREE.BoxGeometry(1, 1, 1);
+      const brickSpandrels = new THREE.InstancedMesh(
+        unitSpandrelGeo,
+        mats.wallPeachBrick,
+        brickSpandrelMatrices.length
+      );
+      brickSpandrelMatrices.forEach((m, i) => brickSpandrels.setMatrixAt(i, m));
+      brickSpandrels.instanceMatrix.needsUpdate = true;
+      brickSpandrels.computeBoundingSphere();
+
+      const creamCaps = new THREE.InstancedMesh(
+        unitSpandrelGeo,
+        mats.wallCream,
+        creamCapMatrices.length
+      );
+      creamCapMatrices.forEach((m, i) => creamCaps.setMatrixAt(i, m));
+      creamCaps.instanceMatrix.needsUpdate = true;
+      creamCaps.computeBoundingSphere();
+
+      const parapetBrickBand = new THREE.Mesh(
+        new THREE.BoxGeometry(24.68, 0.24, 12.42),
+        mats.wallPeachBrick
+      );
+      parapetBrickBand.position.set(0, 0.5 + 7 * 3.1 + 0.4, 1.25 * 0.35);
+
+      g.add(brickSpandrels, creamCaps, parapetBrickBand);
+    }
 
     // Sleek elevator shaft at far-right bay (x=9.4..11.7), leaving x=5.97..9.13 open for the 7-floor internal staircase!
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(2.3, 24.5, 8.2), mats.wallCream);
@@ -3838,7 +3894,7 @@ export function buildNangrongCampus(
 
     // 6th-floor right-side "โรงเรียนนางรอง" blue sign mounted on outer lobby spandrel beam above Floor 6 walkway
     const right6FrontSign = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.15, 0.22), mats.bldg5SignMat);
-    right6FrontSign.position.set(8.5, 18.9, 6.48);
+    right6FrontSign.position.set(8.5, 18.78, 6.56);
     g.add(right6FrontSign);
 
     const right6SideSign = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.7, 0.22), mats.bldg5SignMat);
@@ -5982,8 +6038,7 @@ export function buildNangrongCampus(
       flood.position.set(fx, fy, fz);
       flood.userData.noShadow = true;
       g.add(flood);
-      const halo = addHalo(g, fx, fy, fz, 0.85, mats.haloWarmMat, false);
-      handles.lampUnits.push({ bulb: flood, halo, litMat: mats.lampGlowMat, isConstruction: true });
+      addHalo(g, fx, fy, fz, 0.85, mats.haloWarmMat);
     }
 
     g.position.set(36, 0, -88.5);
@@ -6293,9 +6348,9 @@ export function buildNangrongCampus(
     roof.position.y = 4.0;
     g.add(roof);
 
-    // สวนหย่อมรอบห้องน้ำ ชาย หญิง LGBT พร้อมรั้วต้นไม้ล้อมรอบ
-    const gardenLawn = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.12, 15.2), mats.grassCampus);
-    gardenLawn.position.set(1.5, 0.06, -2.2);
+    // สวนหย่อมรอบห้องน้ำ ชาย หญิง LGBT พร้อมรั้วต้นไม้ล้อมรอบ (ยกสูงพ้น centralConcrete y=0.12 กันหน้าพื้นซ้อนกันกระพริบ)
+    const gardenLawn = new THREE.Mesh(new THREE.BoxGeometry(24.4, 0.15, 15.2), mats.grassCampus);
+    gardenLawn.position.set(1.5, 0.075, -2.2);
     gardenLawn.receiveShadow = true;
     g.add(gardenLawn);
 
@@ -6356,12 +6411,12 @@ export function buildNangrongCampus(
     }
 
     // Front central stone entry path + West side garden stepping stones
-    const frontWalk = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.16, 1.45), mats.plazaTile);
-    frontWalk.position.set(0.1, 0.08, 4.95);
+    const frontWalk = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.18, 1.45), mats.plazaTile);
+    frontWalk.position.set(0.1, 0.09, 4.95);
     g.add(frontWalk);
     for (const sx of [9.0, 10.6, 12.2, 13.8]) {
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.15, 1.4), mats.plazaTile);
-      pad.position.set(sx, 0.075, 1.8);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.175, 1.4), mats.plazaTile);
+      pad.position.set(sx, 0.0875, 1.8);
       g.add(pad);
     }
 
@@ -6373,7 +6428,7 @@ export function buildNangrongCampus(
       [4.2, -7.2, 0.6],
     ] as [number, number, number][]) {
       const gTree = createTreeGroup(mats, sc, Math.abs(Math.round(tx * 3 + tz)));
-      gTree.position.set(tx, 0.12, tz);
+      gTree.position.set(tx, 0.15, tz);
       g.add(gTree);
     }
     for (const [fx, fz, fw, fd] of [
@@ -6382,7 +6437,7 @@ export function buildNangrongCampus(
       [10.8, 3.6, 2.4, 1.3],
     ] as [number, number, number, number][]) {
       const fb = createFlowerBed(fw, fd, mats);
-      fb.position.set(fx, 0.12, fz);
+      fb.position.set(fx, 0.15, fz);
       g.add(fb);
     }
     for (const [bx, bz, rotY] of [
@@ -6725,8 +6780,20 @@ export function buildNangrongCampus(
       const chairCushionIM = new THREE.InstancedMesh(chairCushionGeo, mats.heartRed, CHAIR_COUNT);
       const chairBackIM = new THREE.InstancedMesh(chairBackGeo, mats.heartRed, CHAIR_COUNT);
 
-      topBadgeIM.userData.noShadow = true;
-      standCardIM.userData.noShadow = true;
+      for (const im of [
+        pedestalIM,
+        stemIM,
+        clothIM,
+        centerpieceIM,
+        miniStandIM,
+        topBadgeIM,
+        standCardIM,
+        chairBaseIM,
+        chairCushionIM,
+        chairBackIM,
+      ]) {
+        im.userData.noShadow = true;
+      }
 
       // 11 columns per side (7 inside main span + 4 inside side wing), clearing ±11.5 columns
       const absX = [1.60, 3.04, 4.48, 5.92, 7.36, 8.80, 10.24, 12.75, 14.18, 15.61, 17.04];
@@ -7084,10 +7151,8 @@ export function buildNangrongCampus(
       handles.concertBand.stageLamps.push({ mesh: upGlow, mat: upMat, phase: ux * 0.4 });
     }
 
-    // Real PointLights bathing the band & front tables in warm gold, magenta & cyan stage glow
-    addCampusPointLight(88.5, 4.6, -8.0, 0xfef08a, 4.5, 28, 1.25, 1.4, 'dome');
-    addCampusPointLight(90.5, 4.4, -13.5, 0xf43f5e, 3.4, 24, 1.25, 1.1, 'dome');
-    addCampusPointLight(90.5, 4.4, -2.5, 0x38bdf8, 3.4, 24, 1.25, 1.1, 'dome');
+    // Real PointLight bathing the band & front tables in warm gold stage glow
+    addCampusPointLight(89.5, 4.8, -8.0, 0xfef08a, 14, 26, 1.2, 5, 'dome');
 
     // Helper to build articulated band performers
     const buildPerformer = (opts: {
@@ -7662,8 +7727,7 @@ export function buildNangrongCampus(
       pBulb.position.set(-29.5, 1.05, pz);
       pBulb.userData.noShadow = true;
       lakeGroup.add(pBulb);
-      const halo = addHalo(lakeGroup, -29.5, 1.05, pz, 0.75, mats.haloWarmMat, false);
-      handles.lampUnits.push({ bulb: pBulb, halo, litMat: mats.parkLampMat });
+      addHalo(lakeGroup, -29.5, 1.05, pz, 0.75, mats.haloWarmMat);
     }
 
     lakeGroup.position.set(lakeCenterX, 0, lakeCenterZ);
@@ -7901,61 +7965,34 @@ export function buildNangrongCampus(
     scene.add(lamp);
   }
 
-  // Real PointLights (37 strategic lights illuminating signs, football field, garages, outer roads, walkways, building floors, domes, cafes & Nong Ta Mu)
-  // 1) School Sign, Main Gate, Walkways & Entrances
-  addCampusPointLight(-62, 5.2, 72, 0xffd28a, 42, 30, 1.25, 11, 'road'); // Main Gate & Guardhouse
-  addCampusPointLight(-43, 4.6, 75.5, 0xffe4a0, 50, 30, 1.25, 14, 'road'); // Front School Sign & North-West Front Road
-  addCampusPointLight(-54.5, 4.8, 55, 0xffd28a, 38, 26, 1.25, 10, 'road'); // Scan Point & Buddha Sala
-  addCampusPointLight(-55, 3.6, 38, 0xdbeafe, 40, 26, 1.25, 10, 'road'); // Blue Walkway Canopy
-  addCampusPointLight(-45, 5.2, 23, 0xffd28a, 38, 28, 1.25, 10, 'road'); // Heart Check-in & Promenade West
-  addCampusPointLight(-6, 6.0, 19, 0xffd28a, 42, 30, 1.25, 12, 'road'); // Flagpole Plaza & Promenade Center
-  addCampusPointLight(73, 5.2, 20, 0xffd28a, 38, 20, 1.25, 10, 'road'); // Promenade East / LGBT Restrooms / PE
-  addCampusPointLight(68, 5.0, 62, 0xe0f2fe, 44, 32, 1.25, 12, 'garage'); // Gate 2 Sign & Motorcycle Garage
-
-  // 2) Outer Roads & Garages
-  addCampusPointLight(16, 6.2, 82, 0xffd28a, 48, 46, 1.2, 12, 'road'); // Main Northern Outer Road Center
-  addCampusPointLight(78, 6.2, 82, 0xffd28a, 46, 42, 1.2, 12, 'road'); // Main Northern Outer Road East / Gate 2
-  addCampusPointLight(-78.5, 6.0, -14, 0xffd28a, 46, 52, 1.2, 12, 'road'); // West Outer Road
-  addCampusPointLight(15, 6.0, -108.5, 0xffd28a, 48, 56, 1.2, 12, 'road'); // Rear Outer Road
-  addCampusPointLight(-65.5, 3.2, -46.5, 0xe0f2fe, 34, 16, 1.25, 9, 'garage'); // West-Wall Car Garage
-  addCampusPointLight(35, 3.4, -55.0, 0xe0f2fe, 36, 22, 1.25, 10, 'garage'); // Building 6 Parking Garage
-
-  // 3) Football Field Stadium Floodlights
-  addCampusPointLight(-20, 13.5, 48, 0xf0f9ff, 95, 50, 1.15, 20, 'stadium'); // Football Pitch West Half
-  addCampusPointLight(8, 13.5, 48, 0xf0f9ff, 95, 50, 1.15, 20, 'stadium'); // Football Pitch East Half
-
-  // 4) Buildings (Buildings 1-7, Table Tennis, Library, Council, Bank, Bridgestone, Infirmary, Guidance, Teacher Houses turned OFF in Night mode)
-  addCampusPointLight(-6, 5.8, 6.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building', true); // Building 1 (3 floors)
-  addCampusPointLight(-6, 4.6, -9.0, 0xffe4a0, 36, 28, 1.25, 10.8, 'building', true); // Building 2 (2 floors)
-  addCampusPointLight(-4, 5.8, -49.0, 0xffe4a0, 38, 28, 1.25, 11.4, 'building', true); // Building 3 (3 floors)
-  addCampusPointLight(-4, 5.8, -78.5, 0xffe4a0, 38, 28, 1.25, 11.4, 'building', true); // Building 4 (3 floors)
-  addCampusPointLight(-40, 5.5, -13.0, 0xffe4a0, 42, 32, 1.25, 12.6, 'building', true); // Building 5 Lower Floors
-  addCampusPointLight(-40, 17.5, -13.0, 0xffe4a0, 44, 30, 1.25, 13.2, 'building', true); // Building 5 Upper Floors (4-7F)
-  addCampusPointLight(36, 6.5, -38.0, 0xffe4a0, 38, 32, 1.25, 11.4, 'building', true); // Building 6 (4 floors)
-  addCampusPointLight(24, 5.5, 7.5, 0xffe4a0, 38, 30, 1.25, 10, 'building'); // Auditorium Portico & Promenade
-  addCampusPointLight(44.3, 5.5, 7.8, 0xe0f2fe, 40, 28, 1.25, 11, 'building', true); // Table Tennis Arena (5 Courts)
-  addCampusPointLight(39.5, 6.5, -19.0, 0xffe4a0, 44, 15.5, 1.25, 11, 'building'); // Canteen & Industrial Building 2F Thai Music Room (keeps Library dark at night)
-  addCampusPointLight(-38, 4.8, -47.0, 0xffd28a, 38, 32, 1.25, 10, 'building', true); // Council, Bank, Bridgestone, Infirmary, Guidance
-  addCampusPointLight(-42, 4.8, -76.0, 0xffd28a, 38, 32, 1.25, 10, 'building', true); // Shops, Chinese House & Teacher Houses
-  addCampusPointLight(29.5, 5.2, -59.5, 0xffd28a, 38, 22, 1.25, 10, 'building'); // Home Econ, Restrooms & Bldg 6 Parking Garage (keeps Building 7 dark at night)
-  addCampusPointLight(36, 9.0, -84.0, 0xffb347, 34, 28, 1.25, 9, 'construction'); // Construction Building
-
-  // 5) Domes (Dome 1 & Dome 2)
-  addCampusPointLight(69, 10.5, -8, 0xe0f2fe, 92, 38, 1.2, 22, 'dome'); // Dome 1 West Courts
-  addCampusPointLight(85, 10.5, -8, 0xe0f2fe, 92, 38, 1.2, 22, 'dome'); // Dome 1 East Courts
-  addCampusPointLight(-40, 8.8, 5, 0xfff7ed, 92, 36, 1.2, 22, 'dome'); // Dome 2 Basketball Court
-
-  // 6) Cafes (Cafe Gun-Eng + Salas & Sundew Cafe + Plaza)
-  addCampusPointLight(3.5, 4.2, -31.5, 0xffa94d, 52, 28, 1.25, 14); // Cafe Gun-Eng & Waterfall
-  addCampusPointLight(-10.0, 4.2, -32.0, 0xffb866, 44, 28, 1.25, 12); // Cafe Courtyard & 8 Salas
-  addCampusPointLight(-6.5, 4.5, -68.5, 0xffad52, 48, 30, 1.25, 13); // Sundew Cafe & Round Table Plaza
-
-  // 7) Nong Ta Mu Lake Park Perimeter Loop (5 evenly spaced lights around the ring)
-  addCampusPointLight(116, 5.2, -12, 0xffd28a, 54, 42, 1.2, 14); // West / Viewing Pier
-  addCampusPointLight(145, 5.2, -73, 0xffd28a, 54, 42, 1.2, 14); // North Track
-  addCampusPointLight(192, 5.2, -28, 0xffd28a, 54, 42, 1.2, 14); // North-East Track
-  addCampusPointLight(185, 5.2, 32, 0xffd28a, 54, 42, 1.2, 14); // South-East Track
-  addCampusPointLight(134, 5.2, 48, 0xffd28a, 54, 42, 1.2, 14); // South-West Track
+  // Consolidated strategic PointLights (13 active in Night mode vs 34 previously -> ~3x faster fragment shading!)
+  // 1) Main Gate, Guardhouse, School Sign, Scan Point & Blue Walkway
+  addCampusPointLight(-53, 7.5, 58, 0xffd28a, 46, 42, 1.15, 16, 'road');
+  // 2) Flagpole Plaza & Promenade Center (keeps Building 1 dark at night)
+  addCampusPointLight(-16, 6.2, 21, 0xffd28a, 34, 22, 1.2, 11, 'road');
+  // 3) Gate 2, Motorcycle Garage, PE Building & LGBT Restrooms
+  addCampusPointLight(70, 5.8, 42, 0xe0f2fe, 42, 36, 1.2, 14, 'garage');
+  // 4) Football Stadium Floodlight
+  addCampusPointLight(-6, 16, 48, 0xf0f9ff, 78, 56, 1.1, 24, 'stadium');
+  // 5) Auditorium Portico, Canteen & Industrial 2F (keeps Library dark at night)
+  addCampusPointLight(24, 5.5, 7.5, 0xffe4a0, 36, 22, 1.2, 12, 'building');
+  addCampusPointLight(41.5, 6.5, -18.5, 0xffe4a0, 40, 15.5, 1.2, 12, 'building');
+  // 6) Home Econ, Restrooms, Bldg 6 Parking Garage & Construction (keeps Building 7 dark at night)
+  addCampusPointLight(33, 5.0, -60, 0xffd28a, 36, 26, 1.2, 11, 'garage');
+  // 7) Evening-only warm glow inside Buildings 1-7, Table Tennis & West rooms (OFF in Night mode)
+  addCampusPointLight(-6, 5.8, -2.0, 0xffe4a0, 0, 36, 1.25, 12, 'building', true);
+  addCampusPointLight(-4, 5.8, -62.0, 0xffe4a0, 0, 40, 1.25, 12, 'building', true);
+  addCampusPointLight(-40, 10.5, -13.0, 0xffe4a0, 0, 36, 1.25, 13, 'building', true);
+  addCampusPointLight(36, 6.5, -38.0, 0xffe4a0, 0, 32, 1.25, 11, 'building', true);
+  addCampusPointLight(-40, 4.8, -60.0, 0xffd28a, 0, 40, 1.25, 10, 'building', true);
+  // 8) Domes (Dome 1 Banquet Hall & Dome 2)
+  addCampusPointLight(77, 11.5, -8, 0xe0f2fe, 105, 42, 1.15, 40, 'dome');
+  addCampusPointLight(-40, 8.8, 6, 0xfff7ed, 64, 24, 1.15, 22, 'dome');
+  // 9) Cafes (Cafe Gun-Eng + Salas & Sundew Cafe)
+  addCampusPointLight(-3, 5.0, -32, 0xffa94d, 48, 28, 1.2, 15);
+  addCampusPointLight(-6.5, 4.8, -68.5, 0xffad52, 34, 18, 1.2, 12);
+  // 10) Nong Ta Mu Lake Park Perimeter Loop
+  addCampusPointLight(155, 12, -10, 0xffd28a, 78, 92, 0.9, 32);
 
   // 7.3 Cute Students around Entrance, Walkway, Check-in & Cafe
   const studentSpots: [number, number, number][] = [
@@ -7987,6 +8024,48 @@ export function buildNangrongCampus(
     cg.scale.set(1.2, 0.65, 0.9);
     scene.add(cg);
     handles.clouds.push({ mesh: cg, speed: 1.2 + (i % 3) * 0.4, baseX: bx });
+  }
+
+  // Batch all light halos into up to 4 InstancedMeshes (eliminates ~145 separate transparent draw calls in Night mode)
+  scene.updateMatrixWorld(true);
+  const haloSphereGeo = new THREE.SphereGeometry(1, 8, 6);
+  const scaleMat = new THREE.Matrix4();
+  const instanceMat = new THREE.Matrix4();
+  const haloBuckets: {
+    isCool: boolean;
+    nightOff: boolean;
+    items: typeof haloMarkers;
+  }[] = [
+    { isCool: false, nightOff: false, items: [] },
+    { isCool: false, nightOff: true, items: [] },
+    { isCool: true, nightOff: false, items: [] },
+    { isCool: true, nightOff: true, items: [] },
+  ];
+  for (let i = 0; i < haloMarkers.length; i++) {
+    const hm = haloMarkers[i];
+    const bIdx = (hm.isCool ? 2 : 0) + (hm.nightOff ? 1 : 0);
+    haloBuckets[bIdx].items.push(hm);
+  }
+  for (const bucket of haloBuckets) {
+    if (bucket.items.length === 0) continue;
+    const mat = bucket.isCool ? mats.haloCoolMat : mats.haloWarmMat;
+    const inst = new THREE.InstancedMesh(haloSphereGeo, mat, bucket.items.length);
+    inst.castShadow = false;
+    inst.receiveShadow = false;
+    inst.visible = false;
+    inst.userData.noShadow = true;
+    inst.userData.nightOff = bucket.nightOff;
+    for (let i = 0; i < bucket.items.length; i++) {
+      const hm = bucket.items[i];
+      scaleMat.makeScale(hm.radius, hm.radius, hm.radius);
+      instanceMat.multiplyMatrices(hm.node.matrixWorld, scaleMat);
+      inst.setMatrixAt(i, instanceMat);
+      hm.node.parent?.remove(hm.node);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.computeBoundingSphere();
+    scene.add(inst);
+    handles.nightGlowMeshes.push(inst);
   }
 
   return handles;

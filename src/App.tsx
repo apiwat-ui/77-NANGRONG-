@@ -46,11 +46,6 @@ export default function App() {
     [selectedId]
   );
 
-  const tourLocations = useMemo(() => {
-    if (activeZone === 'all') return CAMPUS_LOCATIONS;
-    return CAMPUS_LOCATIONS.filter((l) => l.zone === activeZone);
-  }, [activeZone]);
-
 
 
   // Initialize default-on ambient music player + unlock safely on first browser gesture
@@ -94,32 +89,9 @@ export default function App() {
     setSelectedId(id);
   }, []);
 
-  const handleChangeZone = useCallback(
-    (zone: CampusZone) => {
-      setActiveZone(zone);
-      if (autoPreviewMode === 'tour') {
-        const nextList =
-          zone === 'all' ? CAMPUS_LOCATIONS : CAMPUS_LOCATIONS.filter((l) => l.zone === zone);
-        if (nextList.length > 0) {
-          setSelectedId(nextList[0].id);
-        }
-      }
-    },
-    [autoPreviewMode]
-  );
-
-  const handleToggleAutoTour = useCallback(() => {
-    setWalkMode(false);
-    setAutoPreviewMode((prev) => {
-      if (prev === 'tour') return 'off';
-      const list = tourLocations.length > 0 ? tourLocations : CAMPUS_LOCATIONS;
-      const alreadyInList = selectedId && list.some((l) => l.id === selectedId);
-      if (!alreadyInList && list.length > 0) {
-        setSelectedId(list[0].id);
-      }
-      return 'tour';
-    });
-  }, [tourLocations, selectedId]);
+  const handleChangeZone = useCallback((zone: CampusZone) => {
+    setActiveZone(zone);
+  }, []);
 
   const handleToggleOrbit360 = useCallback(() => {
     setWalkMode(false);
@@ -149,16 +121,6 @@ export default function App() {
     });
   }, []);
 
-  const handleAdvanceAutoPreview = useCallback(() => {
-    const list = tourLocations.length > 0 ? tourLocations : CAMPUS_LOCATIONS;
-    if (list.length === 0) return;
-    setSelectedId((prevId) => {
-      if (!prevId) return list[0].id;
-      const idx = list.findIndex((l) => l.id === prevId);
-      const nextIdx = idx === -1 ? 0 : (idx + 1) % list.length;
-      return list[nextIdx].id;
-    });
-  }, [tourLocations]);
 
   const handleStopAutoPreview = useCallback(() => {
     setAutoPreviewMode('off');
@@ -204,7 +166,7 @@ export default function App() {
   }, []);
 
   const bgClass =
-    lightingMode === 'night' || lightingMode === 'lateNight'
+    lightingMode === 'night'
       ? 'bg-slate-950'
       : lightingMode === 'evening'
         ? 'bg-orange-100'
@@ -231,7 +193,6 @@ export default function App() {
             walkInputRef={walkInputRef}
             resetToken={resetToken}
             onSelectLocation={handleManualSelect}
-            onAdvanceAutoPreview={handleAdvanceAutoPreview}
             onStopAutoPreview={handleStopAutoPreview}
             onEnterWalkMode={handleEnterWalkMode}
             onWalkPromptChange={setWalkPrompt}
@@ -255,7 +216,6 @@ export default function App() {
             onChangeZone={handleChangeZone}
             onChangeLabelMode={handleChangeLabelMode}
             onChangeLighting={handleChangeLighting}
-            onToggleAutoTour={handleToggleAutoTour}
             onToggleOrbit360={handleToggleOrbit360}
             onToggleWalkMode={handleToggleWalkMode}
             onTriggerWalkAction={handleTriggerWalkAction}
