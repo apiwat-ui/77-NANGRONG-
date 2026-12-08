@@ -2334,16 +2334,16 @@ export function buildNangrongCampus(
       stand.add(pad);
 
       // Front cheerleader dance podium facing the pitch (+Z local before 180° stand rotation)
-      const podium = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.24, 1.25), mats.plazaTile);
-      podium.position.set(0, 0.12, 2.9);
+      const podium = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.26, 1.25), mats.plazaTile);
+      podium.position.set(0, 0.13, 2.9);
       stand.add(podium);
-      const podiumTrim = new THREE.Mesh(new THREE.BoxGeometry(5.26, 0.1, 1.3), teamMat);
-      podiumTrim.position.set(0, 0.19, 2.9);
+      const podiumTrim = new THREE.Mesh(new THREE.BoxGeometry(5.32, 0.13, 1.37), teamMat);
+      podiumTrim.position.set(0, 0.125, 2.9);
       stand.add(podiumTrim);
 
-      // Steel truss support legs under tiers 1..4
+      // Steel truss support legs under tiers 1..4 (terminate cleanly inside each deck below top surface)
       for (const lx of [-3.75, 0, 3.75]) {
-        for (const [lz, lh] of [[0.9, 0.9], [-0.05, 1.45], [-1.0, 1.95], [-1.95, 2.48]] as [number, number][]) {
+        for (const [lz, lh] of [[0.9, 0.72], [-0.05, 1.24], [-1.0, 1.76], [-1.95, 2.28]] as [number, number][]) {
           const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, lh, 0.14), mats.steelSilver);
           post.position.set(lx, lh / 2 + 0.12, lz);
           stand.add(post);
@@ -2360,14 +2360,14 @@ export function buildNangrongCampus(
         deck.position.set(0, tierY - 0.14, tierZ);
         stand.add(deck);
 
-        // Team-colored bench seat
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(standW - 0.14, 0.16, 0.56), teamMat);
-        seat.position.set(0, tierY + 0.05, tierZ - 0.08);
+        // Team-colored bench seat (sunk 0.02m into deck to prevent coplanar floor/seat Z-fighting)
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(standW - 0.28, 0.18, 0.56), teamMat);
+        seat.position.set(0, tierY + 0.04, tierZ - 0.08);
         stand.add(seat);
 
-        // Crisp accent trim stripe along each tier front edge so all 5 layers read clearly
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(standW - 0.12, 0.07, 0.08), accentMat);
-        stripe.position.set(0, tierY + 0.08, tierZ + 0.21);
+        // Crisp accent trim stripe cleanly in front of seat edge
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(standW - 0.28, 0.07, 0.06), accentMat);
+        stripe.position.set(0, tierY + 0.08, tierZ + 0.235);
         stand.add(stripe);
       }
 
@@ -2376,8 +2376,8 @@ export function buildNangrongCampus(
         for (let t = 0; t < 5; t++) {
           const rz = 1.85 - t * 0.92;
           const ry = 0.45 + t * 0.52;
-          const rPost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.78, 6), mats.steelSilver);
-          rPost.position.set(rx, ry + 0.36, rz);
+          const rPost = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.82, 6), mats.steelSilver);
+          rPost.position.set(rx, ry + 0.34, rz);
           stand.add(rPost);
         }
         const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 4.35), mats.steelSilver);
@@ -2387,22 +2387,22 @@ export function buildNangrongCampus(
       }
 
       // Rear guardrail & Sports Day Team Arch Backdrop behind Tier 4
-      const rearRail = new THREE.Mesh(new THREE.BoxGeometry(standW, 0.1, 0.08), mats.steelSilver);
-      rearRail.position.set(0, 3.35, -2.35);
+      const rearRail = new THREE.Mesh(new THREE.BoxGeometry(standW - 0.28, 0.1, 0.08), mats.steelSilver);
+      rearRail.position.set(0, 3.35, -2.28);
       stand.add(rearRail);
 
       for (const px of [-3.75, 3.75]) {
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.7, 0.24), teamMat);
-        col.position.set(px, 2.45, -2.42);
+        col.position.set(px, 2.45, -2.48);
         stand.add(col);
       }
       const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.45, 0.28), teamMat);
-      headerBeam.position.set(0, 4.82, -2.42);
+      headerBeam.position.set(0, 4.82, -2.48);
       stand.add(headerBeam);
 
-      // Sports Day Banner plaque & colorful team crest shield at top
+      // Sports Day Banner plaque & colorful team crest shield at top (offset cleanly in front of headerBeam)
       const bannerBoard = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.05, 0.22), mats.sportsDayBannerMat);
-      bannerBoard.position.set(0, 4.55, -2.26);
+      bannerBoard.position.set(0, 4.55, -2.21);
       stand.add(bannerBoard);
 
       // Decorative triangular pennant flags hanging across header
@@ -2412,13 +2412,13 @@ export function buildNangrongCampus(
           f % 2 === 0 ? accentMat : teamMat
         );
         pennant.rotation.x = Math.PI;
-        pennant.position.set(f * 1.02, 3.82, -2.28);
+        pennant.position.set(f * 1.02, 3.82, -2.21);
         stand.add(pennant);
       }
 
       // Nighttime LED light strip illuminating the cheering stand
       const standLed = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.09, 0.14), mats.buildingLightMat);
-      standLed.position.set(0, 3.98, -2.18);
+      standLed.position.set(0, 3.93, -2.16);
       standLed.userData.noShadow = true;
       stand.add(standLed);
       addHalo(stand, 0, 3.92, -2.1, 0.72, mats.haloWarmMat);

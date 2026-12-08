@@ -76,7 +76,78 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onResetOverview,
 }) => {
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
+  const [sliderDragRatio, setSliderDragRatio] = useState<number | null>(null);
   const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const sliderTrackRef = useRef<HTMLDivElement | null>(null);
+
+  const lightingSteps: LightingMode[] = ['day', 'evening', 'night'];
+  const snappedSliderRatio =
+    lightingMode === 'day' ? 1 / 6 : lightingMode === 'evening' ? 0.5 : 5 / 6;
+  const activeSliderRatio = sliderDragRatio ?? snappedSliderRatio;
+
+  const modeFromRatio = (ratio: number): LightingMode => {
+    if (ratio < 1 / 3) return 'day';
+    if (ratio < 2 / 3) return 'evening';
+    return 'night';
+  };
+
+  const updateLightingFromPointer = (clientX: number) => {
+    const track = sliderTrackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    setSliderDragRatio(ratio);
+    const nextMode = modeFromRatio(ratio);
+    if (nextMode !== lightingMode) {
+      onChangeLighting(nextMode);
+    }
+  };
+
+  const handleSliderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    updateLightingFromPointer(e.clientX);
+  };
+
+  const handleSliderPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    updateLightingFromPointer(e.clientX);
+  };
+
+  const handleSliderPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    setSliderDragRatio(null);
+  };
+
+  const handleSliderKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const idx = lightingSteps.indexOf(lightingMode);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      onChangeLighting(lightingSteps[Math.min(2, idx + 1)]);
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      onChangeLighting(lightingSteps[Math.max(0, idx - 1)]);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      onChangeLighting('day');
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      onChangeLighting('night');
+    }
+  };
+
+  const handleSliderWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    const idx = lightingSteps.indexOf(lightingMode);
+    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    if (delta > 0 && idx < 2) {
+      onChangeLighting(lightingSteps[idx + 1]);
+    } else if (delta < 0 && idx > 0) {
+      onChangeLighting(lightingSteps[idx - 1]);
+    }
+  };
 
   const filteredLocations = useMemo(() => {
     if (activeZone === 'all') return CAMPUS_LOCATIONS;
@@ -122,11 +193,11 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-3 sm:p-4 lg:p-5">
-      {/* Top Row: Minimal 2030 Spatial Brand Mark (Top-Left) + Desktop/Tablet Location Card (Top-Right) */}
-      <div className="flex items-start justify-between gap-3 sm:gap-4">
+      {/* Top Row: Minimal 2030 Spatial Brand Mark (Top-Left) + Top-Right Lighting Color Bar & Location Card */}
+      <div className="flex items-start justify-between gap-2.5 sm:gap-4">
         {/* Top-Left Brand Header + Music + Walk */}
-        <div className="pointer-events-auto relative flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-[#090e1a]/90 px-3 py-2 text-slate-100 shadow-[0_14px_38px_rgba(2,6,23,0.45)] sm:gap-3 sm:px-4 sm:py-2.5">
+        <div className="pointer-events-auto relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-[#090e1a]/90 px-2.5 py-2 text-slate-100 shadow-[0_14px_38px_rgba(2,6,23,0.45)] sm:gap-3 sm:px-4 sm:py-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300 sm:h-9 sm:w-9">
               <svg
                 viewBox="0 0 24 24"
@@ -148,7 +219,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
               </svg>
             </div>
             <div className="min-w-0">
-              <h1 className="font-display text-sm font-bold tracking-tight text-white whitespace-nowrap sm:text-base">
+              <h1 className="font-display text-xs font-bold leading-tight tracking-tight text-white sm:text-base sm:whitespace-nowrap">
                 แผนที่จัดงาน 77 ปี โรงเรียนนางรอง
               </h1>
               <p className="hidden text-[11px] text-slate-400 whitespace-nowrap sm:block">
@@ -163,7 +234,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             aria-pressed={musicEnabled}
             aria-label={musicEnabled ? 'ปิดเสียงดนตรีประกอบ' : 'เปิดเสียงดนตรีประกอบ'}
             title={musicEnabled ? 'ปิดเสียงดนตรี (M)' : 'เปิดเสียงดนตรี (M)'}
-            className={`flex min-h-[44px] items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-semibold shadow-[0_14px_38px_rgba(2,6,23,0.45)] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 sm:px-3.5 ${
+            className={`flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-semibold shadow-[0_14px_38px_rgba(2,6,23,0.45)] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 sm:min-h-[44px] sm:px-3.5 ${
               musicEnabled
                 ? 'border-emerald-400/45 bg-[#090e1a]/90 text-emerald-200 hover:border-emerald-300/70 hover:text-white'
                 : 'border-rose-400/40 bg-[#090e1a]/90 text-slate-300 hover:border-rose-300/70 hover:text-white'
@@ -185,7 +256,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             aria-pressed={walkMode}
             aria-label={walkMode ? 'ออกจากโหมดเดินสำรวจ' : 'เดินสำรวจด้วยตัวละคร'}
             title={walkMode ? 'ออกจากโหมดเดิน (Esc)' : 'เดินสำรวจด้วยตัวละคร (WASD)'}
-            className={`flex min-h-[44px] items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-semibold shadow-[0_14px_38px_rgba(2,6,23,0.45)] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 sm:px-3.5 ${
+            className={`flex min-h-[42px] items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-semibold shadow-[0_14px_38px_rgba(2,6,23,0.45)] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 sm:min-h-[44px] sm:px-3.5 ${
               walkMode
                 ? 'border-amber-400/75 bg-amber-500/25 text-amber-200 hover:bg-amber-500/35 hover:text-white'
                 : 'border-sky-400/40 bg-[#090e1a]/90 text-sky-200 hover:border-sky-300/70 hover:text-white'
@@ -196,9 +267,131 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
           </button>
         </div>
 
-        {/* Top-Right: Desktop/Tablet Location Info Card */}
-        {selectedLocation && (
-          <aside
+        {/* Top-Right Stack: Day/Evening/Night Color Bar Slider + Desktop/Tablet Location Info Card */}
+        <div className="flex shrink-0 flex-col items-end gap-2.5">
+          <div
+            className="pointer-events-auto w-[170px] rounded-2xl border border-white/15 bg-[#090e1a]/92 px-2.5 py-2 text-slate-100 shadow-[0_14px_38px_rgba(2,6,23,0.5)] sm:w-[252px] sm:px-3.5 sm:py-2.5"
+            onWheel={handleSliderWheel}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold">
+              <span className="text-slate-300">ช่วงเวลา</span>
+              <span
+                className={`inline-flex items-center gap-1 ${
+                  lightingMode === 'day'
+                    ? 'text-sky-300'
+                    : lightingMode === 'evening'
+                      ? 'text-orange-300'
+                      : 'text-slate-200'
+                }`}
+              >
+                {lightingMode === 'day' && <Sun className="h-3.5 w-3.5 text-sky-300" />}
+                {lightingMode === 'evening' && <Sunset className="h-3.5 w-3.5 text-orange-400" />}
+                {lightingMode === 'night' && <Moon className="h-3.5 w-3.5 text-slate-300" />}
+                <span>
+                  {lightingMode === 'day'
+                    ? 'กลางวัน'
+                    : lightingMode === 'evening'
+                      ? 'ตอนเย็น'
+                      : 'กลางคืน'}
+                </span>
+              </span>
+            </div>
+
+            {/* Interactive Blue (Day) -> Orange (Evening) -> Dark Grey/Black (Night) Color Slider Bar */}
+            <div
+              ref={sliderTrackRef}
+              role="slider"
+              tabIndex={0}
+              aria-label="เลื่อนแถบสีเพื่อเปลี่ยนช่วงเวลา กลางวัน ตอนเย็น กลางคืน"
+              aria-valuemin={0}
+              aria-valuemax={2}
+              aria-valuenow={lightingSteps.indexOf(lightingMode)}
+              aria-valuetext={
+                lightingMode === 'day'
+                  ? 'กลางวัน'
+                  : lightingMode === 'evening'
+                    ? 'ตอนเย็น'
+                    : 'กลางคืน'
+              }
+              onPointerDown={handleSliderPointerDown}
+              onPointerMove={handleSliderPointerMove}
+              onPointerUp={handleSliderPointerUp}
+              onPointerCancel={handleSliderPointerUp}
+              onKeyDown={handleSliderKeyDown}
+              title="ลากเมาส์หรือคลิกบนแถบสีเพื่อเปลี่ยนช่วงเวลา"
+              className="relative flex h-6 w-full cursor-grab touch-none select-none items-center focus-visible:outline-2 focus-visible:outline-sky-400 active:cursor-grabbing"
+            >
+              <div
+                className="relative h-3.5 w-full overflow-hidden rounded-full border border-white/25 shadow-inner sm:h-4"
+                style={{
+                  background:
+                    'linear-gradient(90deg, #38bdf8 0%, #0ea5e9 26%, #fb923c 50%, #ea580c 60%, #4b5563 78%, #111827 100%)',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-1/3 w-px bg-white/30"
+                />
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-2/3 w-px bg-white/25"
+                />
+              </div>
+
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_2px_8px_rgba(2,6,23,0.75)] ${
+                  sliderDragRatio === null ? 'transition-[left,background-color] duration-150' : ''
+                } ${
+                  lightingMode === 'day'
+                    ? 'bg-sky-400'
+                    : lightingMode === 'evening'
+                      ? 'bg-orange-500'
+                      : 'bg-neutral-800'
+                }`}
+                style={{
+                  left: `calc(10px + (100% - 20px) * ${activeSliderRatio})`,
+                }}
+              />
+            </div>
+
+            <div className="mt-1 grid grid-cols-3 text-[10px] font-medium sm:text-[11px]">
+              <button
+                type="button"
+                onClick={() => onChangeLighting('day')}
+                className={`py-0.5 text-left transition-colors ${
+                  lightingMode === 'day' ? 'font-bold text-sky-300' : 'text-slate-400 hover:text-sky-200'
+                }`}
+              >
+                กลางวัน
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLighting('evening')}
+                className={`py-0.5 text-center transition-colors ${
+                  lightingMode === 'evening'
+                    ? 'font-bold text-orange-300'
+                    : 'text-slate-400 hover:text-orange-200'
+                }`}
+              >
+                ตอนเย็น
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLighting('night')}
+                className={`py-0.5 text-right transition-colors ${
+                  lightingMode === 'night'
+                    ? 'font-bold text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                กลางคืน
+              </button>
+            </div>
+          </div>
+
+          {selectedLocation && (
+            <aside
               aria-label="ข้อมูลสถานที่"
               className="pointer-events-auto hidden w-80 rounded-2xl border border-white/15 bg-[#090e1a]/92 p-4 text-slate-100 shadow-[0_20px_50px_rgba(2,6,23,0.55)] md:block lg:w-[360px]"
             >
@@ -276,8 +469,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                   </button>
                 </div>
               </div>
-          </aside>
-        )}
+            </aside>
+          )}
+        </div>
       </div>
 
       {/* Walk Mode Score / Status Banner, Golden Aura Status & Interactive Action Prompt */}
@@ -474,52 +668,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
                 </button>
               </div>
 
-              {/* Lighting Time-of-Day Switcher */}
-              <div
-                className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 shrink-0"
-                role="group"
-                aria-label="เลือกช่วงเวลาแสง"
-              >
-                <button
-                  type="button"
-                  onClick={() => onChangeLighting('day')}
-                  aria-pressed={lightingMode === 'day'}
-                  className={`flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 sm:min-h-[34px] ${
-                    lightingMode === 'day'
-                      ? 'border border-amber-300/60 bg-amber-400/20 text-amber-200'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Sun className="h-3.5 w-3.5" />
-                  <span>กลางวัน</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeLighting('evening')}
-                  aria-pressed={lightingMode === 'evening'}
-                  className={`flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 sm:min-h-[34px] ${
-                    lightingMode === 'evening'
-                      ? 'border border-orange-400/60 bg-orange-500/25 text-orange-200'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Sunset className="h-3.5 w-3.5" />
-                  <span>ตอนเย็น</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeLighting('night')}
-                  aria-pressed={lightingMode === 'night'}
-                  className={`flex min-h-[38px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 whitespace-nowrap shrink-0 sm:min-h-[34px] ${
-                    lightingMode === 'night'
-                      ? 'border border-indigo-400/60 bg-indigo-500/25 text-indigo-200'
-                      : 'text-slate-300 hover:bg-white/5 hover:text-white'
-                  }`}
-                >
-                  <Moon className="h-3.5 w-3.5" />
-                  <span>กลางคืน</span>
-                </button>
-              </div>
+              {/* Lighting mode moved to Top-Right Color Slider Bar */}
 
               {/* Label Visibility Switcher */}
               <div
