@@ -14,12 +14,11 @@ import {
   SchoolMapCanvas,
   WalkInputState,
 } from './components/SchoolMapCanvas';
-import { CAMPUS_LOCATIONS, CampusZone } from './data/campusLocations';
+import { CAMPUS_LOCATIONS } from './data/campusLocations';
 import { WalkActionPrompt } from './three/walkInteractions';
 
 export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [activeZone, setActiveZone] = useState<CampusZone>('all');
   const [labelMode, setLabelMode] = useState<LabelMode>('hidden');
   const [lightingMode, setLightingMode] = useState<LightingMode>('day');
   const [autoPreviewMode, setAutoPreviewMode] = useState<AutoPreviewMode>('orbit360');
@@ -27,7 +26,6 @@ export default function App() {
   const [walkPrompt, setWalkPrompt] = useState<WalkActionPrompt | null>(null);
   const [walkBanner, setWalkBanner] = useState<string | null>(null);
   const [goldenAuraActive, setGoldenAuraActive] = useState<boolean>(false);
-  const [dockCollapsed, setDockCollapsed] = useState<boolean>(true);
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
   const [resetToken, setResetToken] = useState<number>(0);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -89,10 +87,6 @@ export default function App() {
     setSelectedId(id);
   }, []);
 
-  const handleChangeZone = useCallback((zone: CampusZone) => {
-    setActiveZone(zone);
-  }, []);
-
   const handleToggleOrbit360 = useCallback(() => {
     setWalkMode(false);
     setAutoPreviewMode((prev) => {
@@ -105,7 +99,6 @@ export default function App() {
   const handleEnterWalkMode = useCallback(() => {
     setAutoPreviewMode('off');
     setSelectedId(null);
-    setDockCollapsed(true);
     setWalkMode(true);
   }, []);
 
@@ -115,12 +108,10 @@ export default function App() {
       if (next) {
         setAutoPreviewMode('off');
         setSelectedId(null);
-        setDockCollapsed(true);
       }
       return next;
     });
   }, []);
-
 
   const handleStopAutoPreview = useCallback(() => {
     setAutoPreviewMode('off');
@@ -132,10 +123,6 @@ export default function App() {
 
   const handleChangeLabelMode = useCallback((mode: LabelMode) => {
     setLabelMode(mode);
-  }, []);
-
-  const handleToggleDock = useCallback(() => {
-    setDockCollapsed((prev) => !prev);
   }, []);
 
   const handleToggleMusic = useCallback(() => {
@@ -151,9 +138,7 @@ export default function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
-      if (e.key === 'h' || e.key === 'H' || e.key === 'ห') {
-        setDockCollapsed((prev) => !prev);
-      } else if (e.key === 'm' || e.key === 'M' || e.key === 'ม') {
+      if (e.key === 'm' || e.key === 'M' || e.key === 'ม') {
         setMusicEnabled((prev) => !prev);
       } else if (e.key === 'Escape') {
         setWalkMode(false);
@@ -185,7 +170,6 @@ export default function App() {
         <>
           <SchoolMapCanvas
             selectedId={selectedId}
-            activeZone={activeZone}
             labelMode={labelMode}
             lightingMode={lightingMode}
             autoPreviewMode={autoPreviewMode}
@@ -202,7 +186,6 @@ export default function App() {
           />
           <HudOverlay
             selectedLocation={selectedLocation}
-            activeZone={activeZone}
             labelMode={labelMode}
             lightingMode={lightingMode}
             autoPreviewMode={autoPreviewMode}
@@ -210,16 +193,13 @@ export default function App() {
             walkPrompt={walkPrompt}
             walkBanner={walkBanner}
             goldenAuraActive={goldenAuraActive}
-            dockCollapsed={dockCollapsed}
             musicEnabled={musicEnabled}
             onSelectLocation={handleManualSelect}
-            onChangeZone={handleChangeZone}
             onChangeLabelMode={handleChangeLabelMode}
             onChangeLighting={handleChangeLighting}
             onToggleOrbit360={handleToggleOrbit360}
             onToggleWalkMode={handleToggleWalkMode}
             onTriggerWalkAction={handleTriggerWalkAction}
-            onToggleDock={handleToggleDock}
             onToggleMusic={handleToggleMusic}
             onResetOverview={handleResetOverview}
           />

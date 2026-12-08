@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CAMPUS_LOCATIONS, CampusLocation, CampusZone } from '../data/campusLocations';
+import { CAMPUS_LOCATIONS, CampusLocation } from '../data/campusLocations';
 import { NetPlayerState } from '../shared/multiplayerProtocol';
 import { AnimatedSceneHandles, AnimatedSportBall, buildNangrongCampus } from '../three/builders';
 import {
@@ -38,7 +38,6 @@ export interface WalkInputState {
 
 export interface SchoolMapCanvasProps {
   selectedId: string | null;
-  activeZone: CampusZone;
   labelMode: LabelMode;
   lightingMode: LightingMode;
   autoPreviewMode: AutoPreviewMode;
@@ -70,7 +69,6 @@ const _yAxis = new THREE.Vector3(0, 1, 0);
 
 export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
   selectedId,
-  activeZone,
   labelMode,
   lightingMode,
   autoPreviewMode,
@@ -91,7 +89,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
 
   // Mutable refs for latest React props inside animation loop
   const selectedIdRef = useRef<string | null>(selectedId);
-  const activeZoneRef = useRef<CampusZone>(activeZone);
   const labelModeRef = useRef<LabelMode>(labelMode);
   const lightingModeRef = useRef<LightingMode>(lightingMode);
   const autoPreviewModeRef = useRef<AutoPreviewMode>(autoPreviewMode);
@@ -346,10 +343,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       }
     }
   }, [selectedId]);
-
-  useEffect(() => {
-    activeZoneRef.current = activeZone;
-  }, [activeZone]);
 
   useEffect(() => {
     labelModeRef.current = labelMode;
@@ -1028,7 +1021,6 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       const w = renderer.domElement.clientWidth;
       const h = renderer.domElement.clientHeight;
       const camDist = camera.position.distanceTo(controls.target);
-      const curZone = activeZoneRef.current;
       const curSelected = selectedIdRef.current;
       const curLabelMode = labelModeRef.current;
 
@@ -1049,11 +1041,10 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
         const el = labelElsRef.current[loc.id];
         if (!el) continue;
 
-        const zoneMatches = curZone === 'all' || loc.zone === curZone;
         const isSelected = loc.id === curSelected;
-        const visibleByZoom = showAll || loc.priority || camDist < 85 || isSelected || curZone !== 'all';
+        const visibleByZoom = showAll || loc.priority || camDist < 85 || isSelected;
 
-        if (!zoneMatches || !visibleByZoom) {
+        if (!visibleByZoom) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
           continue;
