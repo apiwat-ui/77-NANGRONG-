@@ -9,6 +9,7 @@ import {
   Footprints,
   Layers,
   Moon,
+  Music2,
   Pause,
   RotateCcw,
   RotateCw,
@@ -20,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { CAMPUS_LOCATIONS, CampusLocation } from '../data/campusLocations';
+import { DANCE_MOVES, DanceMoveId } from '../three/playerCharacter';
 import { AutoPreviewMode, LabelMode, LightingMode } from './SchoolMapCanvas';
 import { WalkActionPrompt } from '../three/walkInteractions';
 
@@ -29,6 +31,7 @@ interface HudOverlayProps {
   lightingMode: LightingMode;
   autoPreviewMode: AutoPreviewMode;
   walkMode: boolean;
+  danceMove: DanceMoveId;
   walkPrompt: WalkActionPrompt | null;
   walkBanner: string | null;
   goldenAuraActive: boolean;
@@ -38,6 +41,7 @@ interface HudOverlayProps {
   onChangeLighting: (mode: LightingMode) => void;
   onToggleOrbit360: () => void;
   onToggleWalkMode: () => void;
+  onSelectDanceMove: (move: DanceMoveId) => void;
   onTriggerWalkAction: () => void;
   onToggleMusic: () => void;
   onResetOverview: () => void;
@@ -49,6 +53,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   lightingMode,
   autoPreviewMode,
   walkMode,
+  danceMove,
   walkPrompt,
   walkBanner,
   goldenAuraActive,
@@ -58,6 +63,7 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
   onChangeLighting,
   onToggleOrbit360,
   onToggleWalkMode,
+  onSelectDanceMove,
   onTriggerWalkAction,
   onToggleMusic,
   onResetOverview,
@@ -166,8 +172,9 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
     <div className="pointer-events-none fixed inset-0 z-30 flex flex-col justify-between p-3 sm:p-4 lg:p-5">
       {/* Top Row: Top-Left Brand + Actions & Top-Right Time Color Slider + Label Switcher + Location Card */}
       <div className="flex items-start justify-between gap-2.5 sm:gap-4">
-        {/* Top-Left: Brand Header + Music + Walk + Orbit 360 + Overview */}
-        <div className="pointer-events-auto relative flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        {/* Top-Left: Brand Header + Action Buttons + 2026 Dance Picker (when dancing) */}
+        <div className="pointer-events-none relative flex min-w-0 flex-1 flex-col items-start gap-2">
+          <div className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-2">
           <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-white/15 bg-[#090e1a]/90 px-2.5 py-2 text-slate-100 shadow-[0_14px_38px_rgba(2,6,23,0.45)] sm:gap-3 sm:px-4 sm:py-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300 sm:h-9 sm:w-9">
               <svg
@@ -265,6 +272,67 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
             <RotateCcw className="h-4 w-4 shrink-0 text-slate-300" />
             <span>ภาพรวม</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => onSelectDanceMove(danceMove === 'none' ? DANCE_MOVES[0].id : 'none')}
+            aria-pressed={danceMove !== 'none'}
+            aria-label={danceMove !== 'none' ? 'หยุดเต้น' : 'เต้นท่าเท่ๆ 2026'}
+            title="เต้นท่าเท่ๆ 2026 (G)"
+            className={`flex min-h-[40px] items-center gap-1.5 rounded-2xl border px-3 py-2 text-xs font-semibold shadow-[0_14px_38px_rgba(2,6,23,0.45)] transition-colors duration-150 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-rose-400 sm:min-h-[44px] sm:px-3.5 ${
+              danceMove !== 'none'
+                ? 'border-rose-400/80 bg-rose-500/30 text-rose-100 hover:bg-rose-500/40'
+                : 'border-rose-400/45 bg-[#090e1a]/90 text-rose-200 hover:border-rose-300/75 hover:text-white'
+            }`}
+          >
+            <Music2 className={`h-4 w-4 shrink-0 ${danceMove !== 'none' ? 'text-rose-200' : 'text-rose-400'}`} />
+            <span>{danceMove !== 'none' ? 'หยุดเต้น' : 'เต้น 2026'}</span>
+          </button>
+          </div>
+
+          {walkMode && danceMove !== 'none' && (
+            <div
+              role="group"
+              aria-label="เลือกท่าเต้นเท่ๆ 2026"
+              className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-2xl border border-rose-400/40 bg-[#090e1a]/92 px-2.5 py-1.5 shadow-[0_14px_38px_rgba(2,6,23,0.55)]"
+            >
+              <span className="inline-flex items-center gap-1 px-1 text-[11px] font-bold text-rose-300">
+                <Music2 className="h-3.5 w-3.5 shrink-0" />
+                <span>ท่าเต้น 2026:</span>
+              </span>
+              {DANCE_MOVES.map((m) => {
+                const active = danceMove === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => onSelectDanceMove(m.id)}
+                    aria-pressed={active}
+                    className={`flex min-h-[32px] items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
+                      active
+                        ? 'border-white/80 bg-white/15 text-white'
+                        : 'border-white/10 bg-white/[0.04] text-slate-300 hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-2 w-2 rounded-full"
+                      style={{ backgroundColor: m.color }}
+                    />
+                    <span>{m.shortLabel}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => onSelectDanceMove('none')}
+                className="flex min-h-[32px] items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-white/15 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+                <span>หยุด</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Top-Right Stack: Day/Evening/Night Color Bar + Label Visibility Switcher + Desktop Location Card */}
@@ -556,8 +624,8 @@ export const HudOverlay: React.FC<HudOverlayProps> = ({
         </div>
       )}
 
-      {/* Bottom Spatial Area: Mobile Compact Location Card Only (No Menu Dock) */}
-      <div className="pointer-events-none flex w-full flex-col items-center pb-[env(safe-area-inset-bottom)]">
+      {/* Bottom Spatial Area: Mobile Compact Location Card */}
+      <div className="pointer-events-none flex w-full flex-col items-center gap-2 pb-[env(safe-area-inset-bottom)]">
         {selectedLocation && (
           <aside
             aria-label="ข้อมูลสถานที่บนมือถือ"

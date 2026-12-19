@@ -19,6 +19,43 @@ import {
   WalkableGeometryRegistry,
 } from './campusCollision';
 import { CampusMaterials } from './materials';
+import { DanceMoveId } from './playerCharacter';
+
+export interface DomeGuestHandle {
+  group: THREE.Group;
+  hips: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
+  mode: 'seated' | 'walk-to-seat';
+  floorY: number;
+  scale: number;
+  seatX: number;
+  seatZ: number;
+  seatYaw: number;
+  startX: number;
+  startZ: number;
+  aisleX: number;
+  aisleZ: number;
+  phase: number;
+  cycleSec: number;
+}
+
+export interface StageDancerHandle {
+  group: THREE.Group;
+  hips: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Group;
+  armL: THREE.Group;
+  armR: THREE.Group;
+  legL: THREE.Group;
+  legR: THREE.Group;
+  move: Exclude<DanceMoveId, 'none'>;
+  phase: number;
+}
 
 export interface AnimatedSportPlayer {
   mesh: THREE.Group;
@@ -182,6 +219,8 @@ export interface AnimatedSceneHandles {
       phase: number;
     }[];
   };
+  domeGuests: DomeGuestHandle[];
+  stageDancers: StageDancerHandle[];
 }
 
 function enableShadows(obj: THREE.Object3D, cast = true, receive = true) {
@@ -1685,6 +1724,8 @@ export function buildNangrongCampus(
       beamCones: [],
       stageLamps: [],
     },
+    domeGuests: [],
+    stageDancers: [],
   };
   const W = handles.walkable;
 
@@ -6926,6 +6967,175 @@ export function buildNangrongCampus(
         im.instanceMatrix.needsUpdate = true;
         g.add(im);
       }
+
+      // 77th Anniversary Banquet dress code: red and white shirts
+      const guestShirtPalette = [
+        0xdc2626, 0xf8fafc, 0xb91c1c, 0xffffff, 0xe11d48, 0xf1f5f9,
+      ];
+      const guestPantPalette = [0x1e293b, 0x334155, 0x0f172a, 0x3f3f46];
+      const guestSkinPalette = [0xf6ccb0, 0xe8b594, 0xf2c2a2, 0xdca582];
+      const makeGuestGeo = {
+        pelvis: new THREE.BoxGeometry(0.36, 0.16, 0.22),
+        leg: new THREE.BoxGeometry(0.145, 0.56, 0.16),
+        torso: new THREE.BoxGeometry(0.4, 0.48, 0.24),
+        collar: new THREE.CylinderGeometry(0.102, 0.118, 0.044, 10),
+        sleeve: new THREE.BoxGeometry(0.132, 0.165, 0.145),
+        cuff: new THREE.BoxGeometry(0.138, 0.028, 0.15),
+        head: new THREE.IcosahedronGeometry(0.19, 0),
+        hair: new THREE.IcosahedronGeometry(0.205, 0),
+        arm: new THREE.BoxGeometry(0.108, 0.29, 0.115),
+      };
+
+      const createBanquetGuest = (colorIdx: number, scale = 0.84) => {
+        const gg = new THREE.Group();
+        const isRedPolo = colorIdx % 2 === 0;
+        const skinM = mats.getColorMat(guestSkinPalette[colorIdx % guestSkinPalette.length]);
+        const bodyMats = isRedPolo ? mats.polo77RedBodyMats : mats.polo77WhiteBodyMats;
+        const sleeveM = isRedPolo ? mats.polo77RedFabricMat : mats.polo77WhiteFabricMat;
+        const collarM = isRedPolo ? mats.polo77RedCollarMat : mats.polo77WhiteCollarMat;
+        const pantM = mats.getColorMat(guestPantPalette[colorIdx % guestPantPalette.length]);
+        const hairM = mats.wallMatteBlack;
+
+        const hips = new THREE.Group();
+        hips.position.y = 0.62;
+        const pelvis = new THREE.Mesh(makeGuestGeo.pelvis, pantM);
+        pelvis.position.y = 0.04;
+        hips.add(pelvis);
+
+        const legL = new THREE.Group();
+        legL.position.set(-0.1, 0, 0);
+        const legLM = new THREE.Mesh(makeGuestGeo.leg, pantM);
+        legLM.position.y = -0.28;
+        legL.add(legLM);
+
+        const legR = new THREE.Group();
+        legR.position.set(0.1, 0, 0);
+        const legRM = new THREE.Mesh(makeGuestGeo.leg, pantM);
+        legRM.position.y = -0.28;
+        legR.add(legRM);
+
+        const torso = new THREE.Group();
+        torso.position.y = 0.12;
+        const body = new THREE.Mesh(makeGuestGeo.torso, bodyMats);
+        body.position.y = 0.24;
+        const collar = new THREE.Mesh(makeGuestGeo.collar, collarM);
+        collar.position.set(0, 0.495, 0);
+        torso.add(body, collar);
+
+        const head = new THREE.Group();
+        head.position.set(0, 0.56, 0);
+        const skull = new THREE.Mesh(makeGuestGeo.head, skinM);
+        skull.position.y = 0.12;
+        const hairCap = new THREE.Mesh(makeGuestGeo.hair, hairM);
+        hairCap.position.set(0, 0.16, -0.02);
+        head.add(skull, hairCap);
+        torso.add(head);
+
+        const makeGuestArm = (sx: number) => {
+          const arm = new THREE.Group();
+          arm.position.set(sx, 0.44, 0);
+          const sleeve = new THREE.Mesh(makeGuestGeo.sleeve, sleeveM);
+          sleeve.position.y = -0.055;
+          const cuff = new THREE.Mesh(makeGuestGeo.cuff, collarM);
+          cuff.position.y = -0.14;
+          const armM = new THREE.Mesh(makeGuestGeo.arm, skinM);
+          armM.position.y = -0.265;
+          arm.add(sleeve, cuff, armM);
+          return arm;
+        };
+        const armL = makeGuestArm(-0.26);
+        const armR = makeGuestArm(0.26);
+
+        torso.add(armL, armR);
+        hips.add(legL, legR, torso);
+        gg.add(hips);
+        gg.scale.setScalar(scale);
+        gg.traverse((obj) => {
+          obj.userData.noShadow = true;
+        });
+        g.add(gg);
+        return { group: gg, hips, torso, head, armL, armR, legL, legR, scale };
+      };
+
+      // 18 seated guests chatting at Dome 1 banquet tables (avoid k=1,5 reserved for player!)
+      const seatedSpecs: [side: 'left' | 'right', row: number, col: number, k: number][] = [
+        ['left', 0, 10, 0], ['left', 0, 9, 2], ['left', 0, 8, 4],
+        ['right', 0, 0, 3], ['right', 0, 1, 6], ['right', 0, 2, 7],
+        ['left', 1, 9, 3], ['left', 1, 7, 0], ['right', 1, 1, 2],
+        ['right', 1, 3, 7], ['left', 2, 10, 4], ['right', 2, 0, 0],
+        ['left', 3, 8, 6], ['right', 3, 2, 4], ['left', 4, 9, 2],
+        ['right', 4, 1, 3], ['left', 5, 10, 7], ['right', 5, 0, 6],
+      ];
+
+      seatedSpecs.forEach(([side, row, col, k], idx) => {
+        const distIdx = side === 'left' ? 10 - col : col;
+        const lx = side === 'left' ? absX[distIdx] : -absX[distIdx];
+        const lz = 7.6 - row * 2.6;
+        const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        const cx = lx + Math.cos(ang) * 0.49;
+        const cz = lz + Math.sin(ang) * 0.49;
+        const faceYaw = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+        const parts = createBanquetGuest(idx, 0.82);
+        parts.group.position.set(cx, floorY, cz);
+        parts.group.rotation.y = faceYaw;
+        parts.hips.position.y = 0.45;
+        parts.legL.rotation.x = -1.32;
+        parts.legR.rotation.x = -1.32;
+        handles.domeGuests.push({
+          ...parts,
+          mode: 'seated',
+          floorY,
+          seatX: cx,
+          seatZ: cz,
+          seatYaw: faceYaw,
+          startX: cx,
+          startZ: cz,
+          aisleX: cx,
+          aisleZ: cz,
+          phase: idx * 0.87,
+          cycleSec: 18,
+        });
+      });
+
+      // 14 animated guests actively walking down the red-carpet / row aisles into chairs & sitting down!
+      const walkSeatSpecs: [side: 'left' | 'right', row: number, col: number, k: number][] = [
+        ['left', 0, 10, 2], ['right', 0, 0, 2],
+        ['left', 0, 9, 0],  ['right', 0, 1, 3],
+        ['left', 1, 10, 3], ['right', 1, 0, 0],
+        ['left', 1, 8, 2],  ['right', 1, 2, 3],
+        ['left', 2, 9, 0],  ['right', 2, 1, 2],
+        ['left', 2, 7, 3],  ['right', 2, 3, 0],
+        ['left', 3, 10, 2], ['right', 3, 0, 3],
+      ];
+
+      walkSeatSpecs.forEach(([side, row, col, k], idx) => {
+        const distIdx = side === 'left' ? 10 - col : col;
+        const lx = side === 'left' ? absX[distIdx] : -absX[distIdx];
+        const lz = 7.6 - row * 2.6;
+        // k=0,2,3 all have sin(ang) > 0, so they are entered cleanly from the +lz aisle without crossing tables
+        const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        const cx = lx + Math.cos(ang) * 0.49;
+        const cz = lz + Math.sin(ang) * 0.49;
+        const faceYaw = Math.atan2(-Math.cos(ang), -Math.sin(ang));
+        const aisleZ = lz + 1.28;
+        const startZ = lz - 1.32 - (idx % 3) * 0.7;
+        const parts = createBanquetGuest(idx + 3, 0.84);
+        parts.group.position.set(0, floorY, startZ);
+        handles.domeGuests.push({
+          ...parts,
+          mode: 'walk-to-seat',
+          floorY,
+          seatX: cx,
+          seatZ: cz,
+          seatYaw: faceYaw,
+          startX: side === 'left' ? 0.28 : -0.28,
+          startZ: Math.min(8.8, aisleZ + 1.0 + (idx % 2) * 0.45),
+          aisleX: cx,
+          aisleZ,
+          phase: (idx / walkSeatSpecs.length) * 24,
+          cycleSec: 22 + (idx % 4) * 2.5,
+        });
+      });
     }
 
     g.rotation.y = Math.PI / 2;
@@ -7452,6 +7662,127 @@ export function buildNangrongCampus(
       saxBell.position.set(0.08, 0.14, 0.34);
       saxBell.rotation.x = -0.45;
       saxPlayer.torso.add(saxBody, saxBell);
+    }
+
+    // 7) 8 Energetic NPC Dancers in front of the stage next to Left & Right PA Speakers (ข้างลำโพงซ้ายขวา)
+    {
+      const dancerSpecs: {
+        x: number;
+        z: number;
+        rotY: number;
+        shirt: number;
+        pants: number;
+        hair: number;
+        skin: number;
+        move: Exclude<DanceMoveId, 'none'>;
+        phase: number;
+      }[] = [
+        // Left speaker crowd (next to sx = -8.95, sz = 1.65) — red & white 77th anniversary dress code
+        { x: -7.15, z: 3.15, rotY: 0.28, shirt: 0xdc2626, pants: 0x1e293b, hair: 0x18181b, skin: 0xf5cfa0, move: 'afro-bounce', phase: 0.0 },
+        { x: -8.65, z: 3.72, rotY: 0.16, shirt: 0xf8fafc, pants: 0x0f172a, hair: 0x27272a, skin: 0xeeb996, move: 'jersey-club', phase: 0.8 },
+        { x: -10.15, z: 3.02, rotY: 0.36, shirt: 0xb91c1c, pants: 0x1e293b, hair: 0x18181b, skin: 0xf7cbb2, move: 'kpop-groove', phase: 1.5 },
+        { x: -7.75, z: 4.48, rotY: 0.12, shirt: 0xffffff, pants: 0x334155, hair: 0x09090b, skin: 0xe3ac88, move: 'shuffle-2026', phase: 2.1 },
+        // Right speaker crowd (next to sx = +8.95, sz = 1.65) — red & white 77th anniversary dress code
+        { x: 7.15, z: 3.15, rotY: -0.28, shirt: 0xf8fafc, pants: 0x1e293b, hair: 0x18181b, skin: 0xf5cfa0, move: 'afro-bounce', phase: 0.4 },
+        { x: 8.65, z: 3.72, rotY: -0.16, shirt: 0xdc2626, pants: 0x0f172a, hair: 0x27272a, skin: 0xf2c2a2, move: 'jersey-club', phase: 1.2 },
+        { x: 10.15, z: 3.02, rotY: -0.36, shirt: 0xffffff, pants: 0x1e293b, hair: 0x18181b, skin: 0xe8b594, move: 'kpop-groove', phase: 1.9 },
+        { x: 7.75, z: 4.48, rotY: -0.12, shirt: 0xe11d48, pants: 0x334155, hair: 0x09090b, skin: 0xf6ccb0, move: 'shuffle-2026', phase: 2.6 },
+      ];
+
+      const dPelvisGeo = new THREE.BoxGeometry(0.42, 0.18, 0.25);
+      const dLegGeo = new THREE.BoxGeometry(0.165, 0.6, 0.18);
+      const dShoeGeo = new THREE.BoxGeometry(0.18, 0.1, 0.28);
+      const dTorsoGeo = new THREE.BoxGeometry(0.46, 0.54, 0.27);
+      const dCollarGeo = new THREE.CylinderGeometry(0.115, 0.132, 0.048, 12);
+      const dHeadGeo = new THREE.IcosahedronGeometry(0.22, 1);
+      const dHairGeo = new THREE.IcosahedronGeometry(0.235, 1);
+      const dSleeveGeo = new THREE.BoxGeometry(0.15, 0.19, 0.17);
+      const dCuffGeo = new THREE.BoxGeometry(0.156, 0.03, 0.176);
+      const dArmGeo = new THREE.BoxGeometry(0.115, 0.29, 0.125);
+
+      dancerSpecs.forEach((sp) => {
+        const dg = new THREE.Group();
+        const isRedPolo = sp.shirt !== 0xf8fafc && sp.shirt !== 0xffffff;
+        const skinM = mats.getColorMat(sp.skin);
+        const bodyMats = isRedPolo ? mats.polo77RedBodyMats : mats.polo77WhiteBodyMats;
+        const sleeveM = isRedPolo ? mats.polo77RedFabricMat : mats.polo77WhiteFabricMat;
+        const collarM = isRedPolo ? mats.polo77RedCollarMat : mats.polo77WhiteCollarMat;
+        const pantM = mats.getColorMat(sp.pants);
+        const hairM = mats.getColorMat(sp.hair);
+
+        const hips = new THREE.Group();
+        hips.position.y = 0.68;
+        const pelvis = new THREE.Mesh(dPelvisGeo, pantM);
+        pelvis.position.y = 0.04;
+        hips.add(pelvis);
+
+        const makeDancerLeg = (sx: number) => {
+          const leg = new THREE.Group();
+          leg.position.set(sx, 0, 0);
+          const legMesh = new THREE.Mesh(dLegGeo, pantM);
+          legMesh.position.y = -0.3;
+          const shoeMesh = new THREE.Mesh(dShoeGeo, mats.wallWhite);
+          shoeMesh.position.set(0, -0.63, 0.04);
+          leg.add(legMesh, shoeMesh);
+          hips.add(leg);
+          return leg;
+        };
+        const legL = makeDancerLeg(-0.12);
+        const legR = makeDancerLeg(0.12);
+
+        const torso = new THREE.Group();
+        torso.position.y = 0.14;
+        const body = new THREE.Mesh(dTorsoGeo, bodyMats);
+        body.position.y = 0.27;
+        const collar = new THREE.Mesh(dCollarGeo, collarM);
+        collar.position.set(0, 0.555, 0);
+        torso.add(body, collar);
+
+        const head = new THREE.Group();
+        head.position.set(0, 0.58, 0);
+        const skull = new THREE.Mesh(dHeadGeo, skinM);
+        skull.position.y = 0.21;
+        const hair = new THREE.Mesh(dHairGeo, hairM);
+        hair.position.set(0, 0.27, -0.03);
+        head.add(skull, hair);
+        torso.add(head);
+
+        const makeDancerArm = (sx: number) => {
+          const arm = new THREE.Group();
+          arm.position.set(sx, 0.47, 0);
+          const sleeve = new THREE.Mesh(dSleeveGeo, sleeveM);
+          sleeve.position.y = -0.06;
+          const cuff = new THREE.Mesh(dCuffGeo, collarM);
+          cuff.position.y = -0.155;
+          const fore = new THREE.Mesh(dArmGeo, skinM);
+          fore.position.y = -0.28;
+          arm.add(sleeve, cuff, fore);
+          torso.add(arm);
+          return arm;
+        };
+        const armL = makeDancerArm(-0.31);
+        const armR = makeDancerArm(0.31);
+
+        torso.add(armL, armR);
+        hips.add(legL, legR, torso);
+        dg.add(hips);
+        dg.position.set(sp.x, 0.275, sp.z);
+        dg.rotation.y = sp.rotY;
+        cg.add(dg);
+
+        handles.stageDancers.push({
+          group: dg,
+          hips,
+          torso,
+          head,
+          armL,
+          armR,
+          legL,
+          legR,
+          move: sp.move,
+          phase: sp.phase,
+        });
+      });
     }
 
     cg.position.set(91.1, 0, -8);

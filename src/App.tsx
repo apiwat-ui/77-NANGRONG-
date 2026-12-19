@@ -15,6 +15,7 @@ import {
   WalkInputState,
 } from './components/SchoolMapCanvas';
 import { CAMPUS_LOCATIONS } from './data/campusLocations';
+import { DANCE_MOVES, DanceMoveId } from './three/playerCharacter';
 import { WalkActionPrompt } from './three/walkInteractions';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
   const [lightingMode, setLightingMode] = useState<LightingMode>('day');
   const [autoPreviewMode, setAutoPreviewMode] = useState<AutoPreviewMode>('orbit360');
   const [walkMode, setWalkMode] = useState<boolean>(false);
+  const [danceMove, setDanceMove] = useState<DanceMoveId>('none');
   const [walkPrompt, setWalkPrompt] = useState<WalkActionPrompt | null>(null);
   const [walkBanner, setWalkBanner] = useState<string | null>(null);
   const [goldenAuraActive, setGoldenAuraActive] = useState<boolean>(false);
@@ -74,6 +76,7 @@ export default function App() {
 
   const handleResetOverview = useCallback(() => {
     setWalkMode(false);
+    setDanceMove('none');
     setAutoPreviewMode('off');
     setSelectedId(null);
     setResetToken((prev) => prev + 1);
@@ -82,6 +85,7 @@ export default function App() {
   const handleManualSelect = useCallback((id: string | null) => {
     if (id) {
       setWalkMode(false);
+      setDanceMove('none');
     }
     setAutoPreviewMode('off');
     setSelectedId(id);
@@ -89,6 +93,7 @@ export default function App() {
 
   const handleToggleOrbit360 = useCallback(() => {
     setWalkMode(false);
+    setDanceMove('none');
     setAutoPreviewMode((prev) => {
       if (prev === 'orbit360') return 'off';
       setSelectedId(null);
@@ -108,8 +113,33 @@ export default function App() {
       if (next) {
         setAutoPreviewMode('off');
         setSelectedId(null);
+      } else {
+        setDanceMove('none');
       }
       return next;
+    });
+  }, []);
+
+  const handleSelectDanceMove = useCallback((move: DanceMoveId) => {
+    if (move === 'none') {
+      setDanceMove('none');
+      return;
+    }
+    setAutoPreviewMode('off');
+    setSelectedId(null);
+    setWalkMode(true);
+    setDanceMove((prev) => (prev === move ? 'none' : move));
+  }, []);
+
+  const handleCycleDance = useCallback(() => {
+    setAutoPreviewMode('off');
+    setSelectedId(null);
+    setWalkMode(true);
+    setDanceMove((prev) => {
+      if (prev === 'none') return DANCE_MOVES[0].id;
+      const idx = DANCE_MOVES.findIndex((m) => m.id === prev);
+      if (idx < 0 || idx === DANCE_MOVES.length - 1) return 'none';
+      return DANCE_MOVES[idx + 1].id;
     });
   }, []);
 
@@ -140,15 +170,18 @@ export default function App() {
       }
       if (e.key === 'm' || e.key === 'M' || e.key === 'ม') {
         setMusicEnabled((prev) => !prev);
+      } else if (e.key === 'g' || e.key === 'G' || e.key === 'เ') {
+        handleCycleDance();
       } else if (e.key === 'Escape') {
         setWalkMode(false);
+        setDanceMove('none');
         setAutoPreviewMode('off');
         setSelectedId(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [handleCycleDance]);
 
   const bgClass =
     lightingMode === 'night'
@@ -174,11 +207,13 @@ export default function App() {
             lightingMode={lightingMode}
             autoPreviewMode={autoPreviewMode}
             walkMode={walkMode}
+            danceMove={danceMove}
             walkInputRef={walkInputRef}
             resetToken={resetToken}
             onSelectLocation={handleManualSelect}
             onStopAutoPreview={handleStopAutoPreview}
             onEnterWalkMode={handleEnterWalkMode}
+            onDanceMoveChange={setDanceMove}
             onWalkPromptChange={setWalkPrompt}
             onWalkBannerChange={setWalkBanner}
             onGoldenAuraChange={setGoldenAuraActive}
@@ -190,6 +225,7 @@ export default function App() {
             lightingMode={lightingMode}
             autoPreviewMode={autoPreviewMode}
             walkMode={walkMode}
+            danceMove={danceMove}
             walkPrompt={walkPrompt}
             walkBanner={walkBanner}
             goldenAuraActive={goldenAuraActive}
@@ -199,12 +235,15 @@ export default function App() {
             onChangeLighting={handleChangeLighting}
             onToggleOrbit360={handleToggleOrbit360}
             onToggleWalkMode={handleToggleWalkMode}
+            onSelectDanceMove={handleSelectDanceMove}
             onTriggerWalkAction={handleTriggerWalkAction}
             onToggleMusic={handleToggleMusic}
             onResetOverview={handleResetOverview}
           />
           <MobileWalkControls
             walkMode={walkMode}
+            danceMove={danceMove}
+            onCycleDance={handleCycleDance}
             walkInputRef={walkInputRef}
             walkPrompt={walkPrompt}
           />

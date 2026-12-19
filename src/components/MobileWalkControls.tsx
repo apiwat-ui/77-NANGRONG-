@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowUp, Footprints, Hand, Zap } from 'lucide-react';
+import { ArrowUp, Footprints, Hand, Music2, Zap } from 'lucide-react';
+import { DanceMoveId } from '../three/playerCharacter';
 import { WalkActionPrompt } from '../three/walkInteractions';
 import { WalkInputState } from './SchoolMapCanvas';
 
 interface MobileWalkControlsProps {
   walkMode: boolean;
+  danceMove: DanceMoveId;
+  onCycleDance: () => void;
   walkInputRef: React.MutableRefObject<WalkInputState>;
   walkPrompt: WalkActionPrompt | null;
 }
@@ -14,6 +17,8 @@ const DEADZONE = 0.12;
 
 export const MobileWalkControls: React.FC<MobileWalkControlsProps> = ({
   walkMode,
+  danceMove,
+  onCycleDance,
   walkInputRef,
   walkPrompt,
 }) => {
@@ -130,6 +135,9 @@ export const MobileWalkControls: React.FC<MobileWalkControlsProps> = ({
         <span className="text-slate-300">
           <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-rose-200">E</kbd> นั่ง/กีฬา/ขับ-ซ้อนรถ/กินอาหาร
         </span>
+        <span className="text-slate-300">
+          <kbd className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-fuchsia-200">G</kbd> เต้น 2026
+        </span>
       </div>
     );
   }
@@ -228,7 +236,27 @@ export const MobileWalkControls: React.FC<MobileWalkControlsProps> = ({
           )
         )}
 
-        <div className="flex items-end gap-3">
+        <div className="flex items-end gap-2.5">
+          {/* Mobile Dance 2026 Cycle Button */}
+          <button
+            type="button"
+            aria-pressed={danceMove !== 'none'}
+            aria-label="เต้นท่าเท่ๆ 2026"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onCycleDance();
+            }}
+            className={`flex h-[62px] w-[62px] touch-none select-none flex-col items-center justify-center gap-1 rounded-2xl border-2 text-[11px] font-bold shadow-[0_12px_30px_rgba(2,6,23,0.55)] transition-colors duration-100 ${
+              danceMove !== 'none'
+                ? 'border-rose-300 bg-rose-500/85 text-white'
+                : 'border-rose-400/50 bg-[#090e1a]/88 text-rose-200 active:bg-rose-500/40'
+            }`}
+          >
+            <Music2 className="h-5 w-5" />
+            <span>เต้น</span>
+          </button>
+
           {/* Sprint Button */}
           <button
             type="button"

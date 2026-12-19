@@ -13,8 +13,10 @@ import {
 import { createCampusMaterials, CampusMaterials } from '../three/materials';
 import { MultiplayerClient } from '../three/multiplayerClient';
 import {
+  applyDancePose,
   createEjectedNpcActor,
   createExplorerCharacter,
+  DanceMoveId,
   ExplorerCharacterHandle,
   updateExplorerAnimation,
 } from '../three/playerCharacter';
@@ -42,11 +44,13 @@ export interface SchoolMapCanvasProps {
   lightingMode: LightingMode;
   autoPreviewMode: AutoPreviewMode;
   walkMode: boolean;
+  danceMove: DanceMoveId;
   walkInputRef: React.MutableRefObject<WalkInputState>;
   resetToken: number;
   onSelectLocation: (id: string | null) => void;
   onStopAutoPreview: () => void;
   onEnterWalkMode: () => void;
+  onDanceMoveChange?: (move: DanceMoveId) => void;
   onWalkPromptChange?: (prompt: WalkActionPrompt | null) => void;
   onWalkBannerChange?: (banner: string | null) => void;
   onGoldenAuraChange?: (active: boolean) => void;
@@ -73,11 +77,13 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
   lightingMode,
   autoPreviewMode,
   walkMode,
+  danceMove,
   walkInputRef,
   resetToken,
   onSelectLocation,
   onStopAutoPreview,
   onEnterWalkMode,
+  onDanceMoveChange,
   onWalkPromptChange,
   onWalkBannerChange,
   onGoldenAuraChange,
@@ -93,9 +99,11 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
   const lightingModeRef = useRef<LightingMode>(lightingMode);
   const autoPreviewModeRef = useRef<AutoPreviewMode>(autoPreviewMode);
   const walkModeRef = useRef<boolean>(walkMode);
+  const danceMoveRef = useRef<DanceMoveId>(danceMove);
   const onSelectRef = useRef(onSelectLocation);
   const onStopAutoPreviewRef = useRef(onStopAutoPreview);
   const onEnterWalkModeRef = useRef(onEnterWalkMode);
+  const onDanceMoveChangeRef = useRef(onDanceMoveChange);
   const onWalkPromptRef = useRef(onWalkPromptChange);
   const onWalkBannerRef = useRef(onWalkBannerChange);
   const onGoldenAuraRef = useRef(onGoldenAuraChange);
@@ -125,6 +133,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     controls: OrbitControls;
     isSoftwareGl: boolean;
     onWalkModeChanged: (active: boolean) => void;
+    onDanceStarted: () => void;
   } | null>(null);
 
   const applyLightingMode = (
@@ -374,11 +383,23 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
   ]);
 
   useEffect(() => {
+    onDanceMoveChangeRef.current = onDanceMoveChange;
+  }, [onDanceMoveChange]);
+
+  useEffect(() => {
     walkModeRef.current = walkMode;
     const rig = sceneLightingRef.current;
     if (!rig) return;
     rig.onWalkModeChanged(walkMode);
   }, [walkMode]);
+
+  useEffect(() => {
+    const prev = danceMoveRef.current;
+    danceMoveRef.current = danceMove;
+    if (prev === 'none' && danceMove !== 'none' && walkModeRef.current) {
+      sceneLightingRef.current?.onDanceStarted();
+    }
+  }, [danceMove]);
 
   useEffect(() => {
     lightingModeRef.current = lightingMode;
@@ -656,7 +677,10 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     };
 
     const playerHandle = createExplorerCharacter(mats, {
-      accentColor: 0x1d4ed8,
+      accentColor: 0xdc2626,
+      shirtColor: 0xdc2626,
+      pantsColor: 0x1e293b,
+      showBackpack: false,
     });
     const playerPos = new THREE.Vector3(-6, 0.16, 22);
     let playerYaw = Math.PI; // Face -Z toward Flagpole & Building 1
@@ -774,8 +798,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       playerHandle.fillLight.visible = active && lightingModeRef.current === 'night';
       if (active) {
         cameraFlightRef.current.active = false;
-        camYaw = playerYaw;
-        camPitch = 0.34;
+        camYaw = danceMoveRef.current !== 'none' ? playerYaw + Math.PI - 0.34 : playerYaw;
+        camPitch = danceMoveRef.current !== 'none' ? 0.24 : 0.34;
         walkEntrySmoothUntil = performance.now() + 900;
         mpClient.sendPlayerUpdate(
           {
@@ -846,6 +870,14 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       controls.enabled = false;
     }
 
+    const onDanceStarted = () => {
+      if (!walkModeRef.current) return;
+      camYaw = playerYaw + Math.PI - 0.34;
+      camPitch = 0.22;
+      camDist = Math.min(camDist, 6.2);
+      walkEntrySmoothUntil = performance.now() + 700;
+    };
+
     const rig = {
       scene,
       renderer,
@@ -861,6 +893,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       controls,
       isSoftwareGl,
       onWalkModeChanged,
+      onDanceStarted,
     };
     sceneLightingRef.current = rig;
 
@@ -1142,6 +1175,10 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
           const rightZ = fwdX;
 
           if (inputMag > 0.05) {
+            if (danceMoveRef.current !== 'none') {
+              danceMoveRef.current = 'none';
+              onDanceMoveChangeRef.current?.('none');
+            }
             const normX = rawMag > 1 ? inX / rawMag : inX;
             const normZ = rawMag > 1 ? inZ / rawMag : inZ;
             moveDirX = fwdX * normZ + rightX * normX;
@@ -1179,6 +1216,10 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
           }
 
           if (wi.jumpBufferedUntil > nowMs && coyoteTimer > 0) {
+            if (danceMoveRef.current !== 'none') {
+              danceMoveRef.current = 'none';
+              onDanceMoveChangeRef.current?.('none');
+            }
             verticalVel = 9.5;
             grounded = false;
             coyoteTimer = 0;
@@ -1352,6 +1393,11 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
           playerHandle.group.rotation.y = playerYaw;
           playerHandle.shadowMesh.position.set(playerPos.x, groundY + 0.03, playerPos.z);
 
+          if ((walkOut.seated || walkOut.drivingCar) && danceMoveRef.current !== 'none') {
+            danceMoveRef.current = 'none';
+            onDanceMoveChangeRef.current?.('none');
+          }
+
           updateExplorerAnimation(
             playerHandle,
             {
@@ -1368,6 +1414,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
               somersaultProgress: netSomersault,
               holdingBall: walkOut.holdingBall,
               goldenAura: walkOut.goldenAura,
+              danceMove: danceMoveRef.current,
             },
             dt,
             elapsed
@@ -1855,6 +1902,117 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
             p.armL.rotation.set(-1.12, 0, 0.22);
             p.armR.rotation.set(-1.08, 0, -0.22);
           }
+        }
+
+        // 77th Anniversary Dome 1 Banquet Table Guests (seated chatting + actively walking into seats & sitting down)
+        for (let i = 0; i < animHandles.domeGuests.length; i++) {
+          const gNpc = animHandles.domeGuests[i];
+          if (gNpc.mode === 'seated') {
+            const chat = Math.sin(elapsed * 2.4 + gNpc.phase);
+            const nod = Math.sin(elapsed * 3.6 + gNpc.phase * 1.3);
+            gNpc.hips.position.y = 0.45;
+            gNpc.legL.rotation.x = -1.32;
+            gNpc.legR.rotation.x = -1.32;
+            gNpc.torso.rotation.x = -0.04 + chat * 0.04;
+            gNpc.torso.rotation.y = Math.sin(elapsed * 0.9 + gNpc.phase) * 0.14;
+            gNpc.head.rotation.x = nod * 0.08;
+            gNpc.head.rotation.y = Math.cos(elapsed * 1.1 + gNpc.phase) * 0.18;
+            gNpc.armL.rotation.set(-0.62 + chat * 0.16, 0, 0.12);
+            gNpc.armR.rotation.set(-0.68 - Math.sin(elapsed * 2.9 + gNpc.phase) * 0.2, 0, -0.14);
+          } else {
+            // Smooth cycle: 0..0.28 walk aisle -> 0.28..0.42 walk to chair -> 0.42..0.48 turn & sit -> 0.48..0.82 seated -> 0.82..0.88 stand -> 0.88..1.0 walk back
+            const u = ((elapsed + gNpc.phase) % gNpc.cycleSec) / gNpc.cycleSec;
+            let px = gNpc.startX;
+            let pz = gNpc.startZ;
+            let yaw = gNpc.seatYaw;
+            let walking = false;
+            let sitAlpha = 0;
+
+            if (u < 0.24) {
+              // Walk down central aisle to row aisle entrance
+              const p = u / 0.24;
+              px = THREE.MathUtils.lerp(gNpc.startX, 0, p);
+              pz = THREE.MathUtils.lerp(gNpc.startZ, gNpc.aisleZ, p);
+              yaw = Math.atan2(-gNpc.startX, gNpc.aisleZ - gNpc.startZ);
+              walking = true;
+            } else if (u < 0.42) {
+              // Walk sideways along row aisle to chair X
+              const p = (u - 0.24) / 0.18;
+              px = THREE.MathUtils.lerp(0, gNpc.aisleX, p);
+              pz = gNpc.aisleZ;
+              yaw = gNpc.aisleX >= 0 ? Math.PI / 2 : -Math.PI / 2;
+              walking = true;
+            } else if (u < 0.49) {
+              // Step straight into chair from open aisle
+              const p = (u - 0.42) / 0.07;
+              px = THREE.MathUtils.lerp(gNpc.aisleX, gNpc.seatX, p);
+              pz = THREE.MathUtils.lerp(gNpc.aisleZ, gNpc.seatZ, p);
+              yaw = Math.atan2(gNpc.seatX - gNpc.aisleX, gNpc.seatZ - gNpc.aisleZ);
+              walking = true;
+            } else if (u < 0.55) {
+              // Turn to face table and lower onto chair cushion
+              const p = (u - 0.49) / 0.06;
+              px = gNpc.seatX;
+              pz = gNpc.seatZ;
+              yaw = gNpc.seatYaw;
+              sitAlpha = p * p * (3 - 2 * p);
+            } else if (u < 0.80) {
+              // Comfortably seated chatting/eating at banquet table
+              px = gNpc.seatX;
+              pz = gNpc.seatZ;
+              yaw = gNpc.seatYaw;
+              sitAlpha = 1;
+            } else if (u < 0.85) {
+              // Stand back up
+              const p = (u - 0.80) / 0.05;
+              px = gNpc.seatX;
+              pz = gNpc.seatZ;
+              yaw = gNpc.seatYaw;
+              sitAlpha = 1 - p * p * (3 - 2 * p);
+            } else if (u < 0.91) {
+              // Step back out into row aisle
+              const p = (u - 0.85) / 0.06;
+              px = THREE.MathUtils.lerp(gNpc.seatX, gNpc.aisleX, p);
+              pz = THREE.MathUtils.lerp(gNpc.seatZ, gNpc.aisleZ, p);
+              yaw = Math.atan2(gNpc.aisleX - gNpc.seatX, gNpc.aisleZ - gNpc.seatZ);
+              walking = true;
+            } else {
+              // Walk back toward central aisle entrance
+              const p = (u - 0.91) / 0.09;
+              px = THREE.MathUtils.lerp(gNpc.aisleX, gNpc.startX, p);
+              pz = THREE.MathUtils.lerp(gNpc.aisleZ, gNpc.startZ, p);
+              yaw = Math.atan2(gNpc.startX - gNpc.aisleX, gNpc.startZ - gNpc.aisleZ);
+              walking = true;
+            }
+
+            gNpc.group.position.set(px, gNpc.floorY, pz);
+            gNpc.group.rotation.y = yaw;
+            if (walking) {
+              const stride = Math.sin(elapsed * 7.8 + gNpc.phase);
+              gNpc.hips.position.y = 0.62 + Math.abs(Math.cos(elapsed * 7.8 + gNpc.phase)) * 0.04;
+              gNpc.legL.rotation.x = stride * 0.55;
+              gNpc.legR.rotation.x = -stride * 0.55;
+              gNpc.armL.rotation.set(-stride * 0.45, 0, 0.1);
+              gNpc.armR.rotation.set(stride * 0.45, 0, -0.1);
+              gNpc.torso.rotation.set(0.06, stride * 0.06, 0);
+              gNpc.head.rotation.set(0, 0, 0);
+            } else {
+              const chat = Math.sin(elapsed * 2.5 + gNpc.phase);
+              gNpc.hips.position.y = THREE.MathUtils.lerp(0.62, 0.45, sitAlpha);
+              gNpc.legL.rotation.x = THREE.MathUtils.lerp(0, -1.32, sitAlpha);
+              gNpc.legR.rotation.x = THREE.MathUtils.lerp(0, -1.32, sitAlpha);
+              gNpc.armL.rotation.set(THREE.MathUtils.lerp(0, -0.62 + chat * 0.14, sitAlpha), 0, 0.12);
+              gNpc.armR.rotation.set(THREE.MathUtils.lerp(0, -0.66 - chat * 0.16, sitAlpha), 0, -0.12);
+              gNpc.torso.rotation.set(-0.03 * sitAlpha, Math.sin(elapsed * 0.8 + gNpc.phase) * 0.12 * sitAlpha, 0);
+              gNpc.head.rotation.set(Math.sin(elapsed * 3.1 + gNpc.phase) * 0.06 * sitAlpha, 0, 0);
+            }
+          }
+        }
+
+        // 8 Energetic 2026 NPC Dancers flanking Left & Right PA Speakers in front of the concert stage
+        for (let i = 0; i < animHandles.stageDancers.length; i++) {
+          const d = animHandles.stageDancers[i];
+          applyDancePose(d, d.move, elapsed, d.phase, dt, 0.68);
         }
 
       if (!walkModeRef.current) {

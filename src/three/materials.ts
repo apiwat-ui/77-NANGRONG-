@@ -125,6 +125,18 @@ export interface CampusMaterials {
   vendingSnackMat: THREE.MeshStandardMaterial;
   reunion77SignMat: THREE.MeshStandardMaterial;
   banquetNumberAtlasMat: THREE.MeshStandardMaterial;
+  polo77RedBodyMats: THREE.MeshStandardMaterial[];
+  polo77RedFabricMat: THREE.MeshStandardMaterial;
+  polo77RedCollarMat: THREE.MeshStandardMaterial;
+  polo77RedFrontTex: THREE.CanvasTexture;
+  polo77RedBackTex: THREE.CanvasTexture;
+  polo77RedSideTex: THREE.CanvasTexture;
+  polo77WhiteBodyMats: THREE.MeshStandardMaterial[];
+  polo77WhiteFabricMat: THREE.MeshStandardMaterial;
+  polo77WhiteCollarMat: THREE.MeshStandardMaterial;
+  polo77WhiteFrontTex: THREE.CanvasTexture;
+  polo77WhiteBackTex: THREE.CanvasTexture;
+  polo77WhiteSideTex: THREE.CanvasTexture;
 
   getColorMat: (hex: number) => THREE.MeshStandardMaterial;
   disposeAll: () => void;
@@ -1452,8 +1464,484 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
       bTargetH
     );
     schoolLogoBadgeTex.needsUpdate = true;
+
+    // 3) Stamp the official cropped Nangrong School crest onto the 77th Anniversary Red & White Polo shirts
+    loadedCrest = { img: logoImg, minX, minY, cropW, cropH };
+    stampPoloCrests?.();
   };
+  let loadedCrest: { img: HTMLImageElement; minX: number; minY: number; cropW: number; cropH: number } | null = null;
+  let stampPoloCrests: (() => void) | null = null;
   logoImg.src = '/assets/aistudio/____________________95e9c395.png';
+
+  // =========================================================================
+  // 77th Anniversary Nangrong-Amnuaywit Polo Shirts (Red & White official designs)
+  // =========================================================================
+
+  const drawFallbackCrest = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.56);
+    ctx.lineTo(size * 0.42, size * 0.14);
+    ctx.quadraticCurveTo(0, size * 0.62, -size * 0.42, size * 0.14);
+    ctx.closePath();
+    ctx.fillStyle = '#fef08a';
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, size * 0.06);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, size * 0.04, size * 0.24, 0, Math.PI * 2);
+    ctx.fillStyle = '#b91c1c';
+    ctx.fill();
+
+    ctx.fillStyle = '#facc15';
+    ctx.font = `bold ${Math.round(size * 0.24)}px "Noto Sans Thai", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('นร', 0, size * 0.05);
+    ctx.restore();
+  };
+
+  const drawCrestAt = (ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number) => {
+    if (loadedCrest) {
+      const { img, minX, minY, cropW, cropH } = loadedCrest;
+      const th = size;
+      const tw = th * (cropW / cropH);
+      ctx.drawImage(img, minX, minY, cropW, cropH, cx - tw / 2, cy - th / 2, tw, th);
+    } else {
+      drawFallbackCrest(ctx, cx, cy, size);
+    }
+  };
+
+  const drawFabricDiamondWeave = (ctx: CanvasRenderingContext2D, w: number, h: number, strokeStyle: string) => {
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = 1;
+    const step = 32;
+    for (let x = -h; x < w + h; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + h, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + h, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  const drawGoldSplashCluster = (
+    ctx: CanvasRenderingContext2D,
+    originX: number,
+    originY: number,
+    dirX: number,
+    dirY: number,
+    scale: number
+  ) => {
+    ctx.save();
+    ctx.translate(originX, originY);
+    const strokes = [
+      [0, 0, 220, 24, 0.72],
+      [18, 22, 185, 18, 0.74],
+      [-10, 42, 165, 14, 0.71],
+      [35, 6, 150, 12, 0.75],
+      [5, 66, 130, 16, 0.73],
+      [-18, 86, 110, 10, 0.69],
+      [52, 34, 120, 11, 0.76],
+      [24, 96, 95, 8, 0.72],
+      [70, -10, 105, 13, 0.74],
+      [-26, 20, 135, 9, 0.7],
+    ];
+    for (const [ox, oy, len, thick, angle] of strokes) {
+      ctx.save();
+      ctx.translate(ox * dirX * scale, oy * dirY * scale);
+      ctx.rotate(dirX * dirY > 0 ? angle : -angle);
+      const grad = ctx.createLinearGradient(0, 0, len * dirX * scale, 0);
+      grad.addColorStop(0, '#facc15');
+      grad.addColorStop(0.65, '#eab308');
+      grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -thick * 0.55 * scale);
+      ctx.lineTo(len * dirX * scale, -thick * 0.1 * scale);
+      ctx.lineTo(len * dirX * 0.92 * scale, thick * 0.25 * scale);
+      ctx.lineTo(len * dirX * 0.6 * scale, thick * 0.45 * scale);
+      ctx.lineTo(0, thick * 0.55 * scale);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  };
+
+  // --- RED 77th ANNIVERSARY POLO (image_0badeac9.png) ---
+  const drawPolo77RedFront = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#a8121a');
+    bg.addColorStop(0.55, '#8f0d14');
+    bg.addColorStop(1, '#70080e');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    drawFabricDiamondWeave(ctx, w, h, 'rgba(255, 190, 90, 0.06)');
+
+    // Top-left (viewer left / wearer right shoulder) diagonal gold brush splash
+    drawGoldSplashCluster(ctx, -18, 8, 1, 1, 1.05);
+    // Bottom-right diagonal gold brush splash
+    drawGoldSplashCluster(ctx, w + 18, h - 10, -1, -1, 0.95);
+
+    // Subtle vertical outlined "NRA" on lower viewer-left front
+    ctx.save();
+    ctx.translate(w * 0.21, h * 0.72);
+    ctx.rotate(-Math.PI / 2);
+    ctx.font = '900 104px system-ui, "Noto Sans Thai", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+    ctx.strokeText('NRA', 0, 0);
+    ctx.restore();
+
+    // Yellow polo collar V-placket opening & gold buttons
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.34, 0);
+    ctx.lineTo(w * 0.66, 0);
+    ctx.lineTo(w * 0.56, h * 0.14);
+    ctx.lineTo(w * 0.5, h * 0.22);
+    ctx.lineTo(w * 0.44, h * 0.14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark inner neckline V
+    ctx.fillStyle = '#450a0a';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.41, 0);
+    ctx.lineTo(w * 0.59, 0);
+    ctx.lineTo(w * 0.5, h * 0.11);
+    ctx.closePath();
+    ctx.fill();
+
+    // Placket slit & buttons
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(w * 0.47, h * 0.1, w * 0.06, h * 0.12);
+    for (const by of [h * 0.135, h * 0.185]) {
+      ctx.beginPath();
+      ctx.arc(w * 0.5, by, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fill();
+    }
+
+    // Official Nangrong School crest on wearer's left chest (viewer right)
+    drawCrestAt(ctx, w * 0.72, h * 0.31, 96);
+  };
+
+  const drawPolo77RedBack = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#a8121a');
+    bg.addColorStop(0.55, '#8f0d14');
+    bg.addColorStop(1, '#70080e');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    drawFabricDiamondWeave(ctx, w, h, 'rgba(255, 190, 90, 0.06)');
+
+    // Lower-left gold splash accent on back (matching back photo)
+    drawGoldSplashCluster(ctx, -18, h - 10, 1, -1, 0.85);
+
+    // Top yellow collar band & 3 vertical neck stripes (gold / white / gold-red)
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(w * 0.34, 0, w * 0.32, h * 0.04);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(w * 0.455, h * 0.04, w * 0.02, h * 0.11);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(w * 0.49, h * 0.04, w * 0.02, h * 0.11);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(w * 0.525, h * 0.04, w * 0.02, h * 0.11);
+
+    // "สมศักดิ์ศรี สง่างาม"
+    ctx.save();
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = 'italic 700 40px "Noto Sans Thai", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('สมศักดิ์ศรี สง่างาม', w / 2, h * 0.25);
+
+    // Big bold stylized "77" with warm gold-orange graphic fill
+    ctx.font = 'italic 900 186px system-ui, "Noto Sans Thai", sans-serif';
+    const numGrad = ctx.createLinearGradient(w * 0.2, h * 0.32, w * 0.8, h * 0.58);
+    numGrad.addColorStop(0, '#ffffff');
+    numGrad.addColorStop(0.5, '#fed7aa');
+    numGrad.addColorStop(1, '#facc15');
+    ctx.fillStyle = numGrad;
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.strokeText('77', w / 2, h * 0.45);
+    ctx.fillText('77', w / 2, h * 0.45);
+
+    // "YEARS"
+    ctx.fillStyle = '#facc15';
+    ctx.font = '800 34px system-ui, sans-serif';
+    ctx.fillText('Y E A R S', w / 2, h * 0.61);
+
+    // "นามนางรอง" + sleek gold swoosh underline
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = 'italic 700 48px "Noto Sans Thai", system-ui, sans-serif';
+    ctx.fillText('นามนางรอง', w / 2, h * 0.72);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.26, h * 0.785);
+    ctx.quadraticCurveTo(w * 0.5, h * 0.755, w * 0.74, h * 0.775);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const drawPolo77RedSide = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#9c1018');
+    bg.addColorStop(1, '#6f090f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    drawFabricDiamondWeave(ctx, w, h, 'rgba(255, 190, 90, 0.05)');
+    drawGoldSplashCluster(ctx, w * 0.1, h - 10, 1, -1, 0.55);
+  };
+
+  // --- WHITE 77th ANNIVERSARY POLO (image_b6bdf1ad.png) ---
+  const drawWhiteGeometric77Lines = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const drawCorner = (flipX: number) => {
+      ctx.save();
+      ctx.translate(flipX > 0 ? 0 : w, h);
+      ctx.scale(flipX, 1);
+
+      // Bold crimson bottom diagonal stripe
+      ctx.fillStyle = '#991b1b';
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.24);
+      ctx.lineTo(w * 0.22, 0);
+      ctx.lineTo(w * 0.15, 0);
+      ctx.lineTo(0, -h * 0.16);
+      ctx.closePath();
+      ctx.fill();
+
+      // Gold companion diagonal stripe
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.moveTo(0, -h * 0.3);
+      ctx.lineTo(w * 0.28, 0);
+      ctx.lineTo(w * 0.23, 0);
+      ctx.lineTo(0, -h * 0.25);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp thin gold geometric "77" ribbon lines
+      ctx.strokeStyle = '#d9a420';
+      ctx.lineWidth = 3.5;
+      for (let i = 0; i < 4; i++) {
+        const off = i * 10;
+        ctx.beginPath();
+        ctx.moveTo(0, -h * 0.36 - off);
+        ctx.lineTo(w * 0.35 + off * 0.6, 0);
+        ctx.stroke();
+      }
+      // Subtle stylized angled "7" peak line
+      ctx.strokeStyle = 'rgba(217, 164, 32, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.02, -h * 0.52);
+      ctx.lineTo(w * 0.16, -h * 0.44);
+      ctx.lineTo(w * 0.04, -h * 0.22);
+      ctx.stroke();
+      ctx.restore();
+    };
+    drawCorner(1);
+    drawCorner(-1);
+  };
+
+  const drawPolo77WhiteFront = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(0.6, '#f8fafc');
+    bg.addColorStop(1, '#eef2f6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    drawFabricDiamondWeave(ctx, w, h, 'rgba(148, 163, 184, 0.14)');
+
+    drawWhiteGeometric77Lines(ctx, w, h);
+
+    // Crimson red polo collar with gold & white thin edge trim
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.34, 0);
+    ctx.lineTo(w * 0.66, 0);
+    ctx.lineTo(w * 0.56, h * 0.14);
+    ctx.lineTo(w * 0.5, h * 0.22);
+    ctx.lineTo(w * 0.44, h * 0.14);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gold thin collar edge stripe
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.355, 0);
+    ctx.lineTo(w * 0.448, h * 0.13);
+    ctx.moveTo(w * 0.645, 0);
+    ctx.lineTo(w * 0.552, h * 0.13);
+    ctx.stroke();
+
+    // Inner white placket & buttons
+    ctx.fillStyle = '#f1f5f9';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.42, 0);
+    ctx.lineTo(w * 0.58, 0);
+    ctx.lineTo(w * 0.5, h * 0.11);
+    ctx.closePath();
+    ctx.fill();
+    for (const by of [h * 0.135, h * 0.185]) {
+      ctx.beginPath();
+      ctx.arc(w * 0.5, by, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+    }
+
+    // Official Nangrong School crest on wearer's left chest (viewer right)
+    drawCrestAt(ctx, w * 0.72, h * 0.31, 96);
+  };
+
+  const drawPolo77WhiteBack = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(0.6, '#f8fafc');
+    bg.addColorStop(1, '#eef2f6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    drawFabricDiamondWeave(ctx, w, h, 'rgba(148, 163, 184, 0.14)');
+
+    drawWhiteGeometric77Lines(ctx, w, h);
+
+    // Top crimson collar band & 3 vertical neck stripes (red / white / gold)
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(w * 0.34, 0, w * 0.32, h * 0.042);
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(w * 0.46, h * 0.042, w * 0.022, h * 0.1);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(w * 0.489, h * 0.042, w * 0.022, h * 0.1);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(w * 0.518, h * 0.042, w * 0.022, h * 0.1);
+
+    // "Nangrong / Amnuaywit" crimson script
+    ctx.save();
+    ctx.fillStyle = '#991b1b';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'italic 700 62px Georgia, "Times New Roman", serif';
+    ctx.fillText('Nangrong', w / 2, h * 0.27);
+    ctx.fillText('Amnuaywit', w / 2, h * 0.38);
+
+    // "77 YEARS"
+    ctx.font = '900 44px system-ui, "Noto Sans Thai", sans-serif';
+    ctx.fillText('77 YEARS', w / 2, h * 0.5);
+
+    // "MORE THAN A SCHOOL / A FOREVER FAMILY"
+    ctx.font = '700 22px system-ui, sans-serif';
+    ctx.fillText('MORE THAN A SCHOOL', w / 2, h * 0.58);
+    ctx.fillText('A FOREVER FAMILY', w / 2, h * 0.63);
+    ctx.restore();
+  };
+
+  const drawPolo77WhiteSide = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#ffffff');
+    bg.addColorStop(1, '#eef2f6');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    drawFabricDiamondWeave(ctx, w, h, 'rgba(148, 163, 184, 0.12)');
+    ctx.fillStyle = '#991b1b';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.8);
+    ctx.lineTo(w, h);
+    ctx.lineTo(w * 0.72, h);
+    ctx.lineTo(0, h * 0.88);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.73);
+    ctx.lineTo(w, h * 0.94);
+    ctx.lineTo(w, h * 0.98);
+    ctx.lineTo(0, h * 0.79);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  const polo77RedFrontTex = makeFontAwareCanvasTexture(512, 512, drawPolo77RedFront);
+  const polo77RedBackTex = makeFontAwareCanvasTexture(512, 512, drawPolo77RedBack);
+  const polo77RedSideTex = regTex(makeCanvasTexture(256, 512, drawPolo77RedSide, maxAniso));
+
+  const polo77WhiteFrontTex = makeFontAwareCanvasTexture(512, 512, drawPolo77WhiteFront);
+  const polo77WhiteBackTex = makeFontAwareCanvasTexture(512, 512, drawPolo77WhiteBack);
+  const polo77WhiteSideTex = regTex(makeCanvasTexture(256, 512, drawPolo77WhiteSide, maxAniso));
+
+  stampPoloCrests = () => {
+    const redCanvas = polo77RedFrontTex.image as HTMLCanvasElement;
+    drawPolo77RedFront(redCanvas.getContext('2d')!, 512, 512);
+    polo77RedFrontTex.needsUpdate = true;
+    const whiteCanvas = polo77WhiteFrontTex.image as HTMLCanvasElement;
+    drawPolo77WhiteFront(whiteCanvas.getContext('2d')!, 512, 512);
+    polo77WhiteFrontTex.needsUpdate = true;
+  };
+  if (loadedCrest) stampPoloCrests();
+
+  const polo77RedFabricMat = regMat(
+    new THREE.MeshStandardMaterial({ color: 0x991118, roughness: 0.68, metalness: 0.02, flatShading: true })
+  );
+  const polo77RedCollarMat = regMat(
+    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.62, metalness: 0.04, flatShading: true })
+  );
+  const polo77RedFrontMat = regMat(
+    new THREE.MeshStandardMaterial({ map: polo77RedFrontTex, roughness: 0.66, metalness: 0.02 })
+  );
+  const polo77RedBackMat = regMat(
+    new THREE.MeshStandardMaterial({ map: polo77RedBackTex, roughness: 0.66, metalness: 0.02 })
+  );
+  const polo77RedSideMat = regMat(
+    new THREE.MeshStandardMaterial({ map: polo77RedSideTex, roughness: 0.66, metalness: 0.02 })
+  );
+  const polo77RedBodyMats: THREE.MeshStandardMaterial[] = [
+    polo77RedSideMat,
+    polo77RedSideMat,
+    polo77RedFabricMat,
+    polo77RedFabricMat,
+    polo77RedFrontMat,
+    polo77RedBackMat,
+  ];
+
+  const polo77WhiteFabricMat = regMat(
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.64, metalness: 0.02, flatShading: true })
+  );
+  const polo77WhiteCollarMat = regMat(
+    new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.62, metalness: 0.03, flatShading: true })
+  );
+  const polo77WhiteFrontMat = regMat(
+    new THREE.MeshStandardMaterial({ map: polo77WhiteFrontTex, roughness: 0.62, metalness: 0.02 })
+  );
+  const polo77WhiteBackMat = regMat(
+    new THREE.MeshStandardMaterial({ map: polo77WhiteBackTex, roughness: 0.62, metalness: 0.02 })
+  );
+  const polo77WhiteSideMat = regMat(
+    new THREE.MeshStandardMaterial({ map: polo77WhiteSideTex, roughness: 0.62, metalness: 0.02 })
+  );
+  const polo77WhiteBodyMats: THREE.MeshStandardMaterial[] = [
+    polo77WhiteSideMat,
+    polo77WhiteSideMat,
+    polo77WhiteFabricMat,
+    polo77WhiteFabricMat,
+    polo77WhiteFrontMat,
+    polo77WhiteBackMat,
+  ];
 
   // 77th Anniversary Reunion Center Stage Banner ("77 ปี โรงเรียนนางรอง-อำนวยวิทย์")
   const reunion77SignTex = makeFontAwareCanvasTexture(1024, 256, (ctx, w, h) => {
@@ -2673,6 +3161,18 @@ export function createCampusMaterials(renderer: THREE.WebGLRenderer): CampusMate
       })
     ),
     banquetNumberAtlasMat,
+    polo77RedBodyMats,
+    polo77RedFabricMat,
+    polo77RedCollarMat,
+    polo77RedFrontTex,
+    polo77RedBackTex,
+    polo77RedSideTex,
+    polo77WhiteBodyMats,
+    polo77WhiteFabricMat,
+    polo77WhiteCollarMat,
+    polo77WhiteFrontTex,
+    polo77WhiteBackTex,
+    polo77WhiteSideTex,
 
     getColorMat,
     disposeAll: () => {
