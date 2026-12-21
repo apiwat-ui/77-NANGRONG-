@@ -682,8 +682,8 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       pantsColor: 0x1e293b,
       showBackpack: false,
     });
-    const playerPos = new THREE.Vector3(-6, 0.16, 22);
-    let playerYaw = Math.PI; // Face -Z toward Flagpole & Building 1
+    const playerPos = new THREE.Vector3(57.2, 0.22, -8.0); // Dome 1 entrance (โดมเข้าแถว)
+    let playerYaw = Math.atan2(37.8 - playerPos.x, -12.0 - playerPos.z); // Face toward Canteen (โรงอาหาร)
     let velX = 0;
     let velZ = 0;
     let verticalVel = 0;
@@ -695,7 +695,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
     const SOMERSAULT_DURATION = 0.68;
     let landingSquash = 0;
     let stridePhase = 0;
-    let camYaw = Math.PI;
+    let camYaw = playerYaw;
     let camPitch = 0.34;
     let camDist = 8.6;
     let baseFov = width < height ? 52 : 42;
