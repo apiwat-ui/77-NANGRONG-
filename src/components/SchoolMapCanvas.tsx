@@ -683,7 +683,7 @@ export const SchoolMapCanvas: React.FC<SchoolMapCanvasProps> = ({
       showBackpack: false,
     });
     const playerPos = new THREE.Vector3(57.2, 0.22, -8.0); // Dome 1 entrance (โดมเข้าแถว)
-    let playerYaw = Math.atan2(37.8 - playerPos.x, -12.0 - playerPos.z); // Face toward Canteen (โรงอาหาร)
+    let playerYaw = Math.PI / 2; // Face +X straight into Dome 1 (โดมเข้าแถว) & red carpet aisle
     let velX = 0;
     let velZ = 0;
     let verticalVel = 0;
